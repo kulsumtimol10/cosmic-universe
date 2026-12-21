@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>COSMOS — Interactive Photorealistic 3D Universe</title>
+  <link rel="stylesheet" href="./styles/main.css">
+</head>
+<body>
+  <canvas id="gl-canvas"></canvas>
+  <div id="labels-layer"></div>
+
+  <!-- Loading Screen -->
+  <div id="loading-overlay">
+    <div class="loader-ring"></div>
+    <div class="loader-title">COSMOS</div>
+    <div id="load-status" class="loader-status">Compiling GLSL shaders &amp; synthesizing galaxies...</div>
+  </div>
+
+  <!-- Guided Auto-Tour Banner -->
+  <div id="tour-banner" class="hud-glass">
+    <div id="tour-title" class="tour-title"></div>
+    <div id="tour-subtitle" class="tour-subtitle"></div>
+  </div>
+
+  <!-- Left Panel: Cosmic Atlas -->
+  <aside id="atlas-panel" class="hud-panel hud-glass">
+    <div class="atlas-header">
+      <div>
+        <div class="brand-title">COSMOS</div>
+        <div class="brand-sub">Observable Universe Atlas</div>
+      </div>
+      <button id="collapse-atlas-btn" class="dock-btn compact-btn" title="Collapse Atlas">◀</button>
+    </div>
+
+    <div class="cat-tabs">
+      <button class="cat-btn active" data-cat="solar">Solar</button>
+      <button class="cat-btn" data-cat="nebulae">Nebulae</button>
+      <button class="cat-btn" data-cat="milkyway">Galaxy</button>
+      <button class="cat-btn" data-cat="universe">Cosmos</button>
+    </div>
+
+    <div id="dest-list" class="atlas-scroll dest-list"></div>
+
+    <div class="atlas-footer">
+      Drag to orbit &middot; Scroll to zoom scales<br>
+      Click any object to warp &middot; <span class="hotkey">H</span> hide HUD
+    </div>
+  </aside>
+
+  <button id="open-atlas-btn" class="hud-panel hud-glass dock-btn reopen-pill reopen-left">
+    <span>☰</span><span>Cosmic Atlas</span>
+  </button>
+
+  <!-- Right Panel: Telemetry & Astrophysics Inspector -->
+  <aside id="info-panel" class="hud-panel hud-glass">
+    <div class="info-header">
+      <div>
+        <div id="info-realm" class="info-realm">Solar System</div>
+        <div id="info-name" class="info-name">Solar System</div>
+        <div id="info-type" class="info-type">Planetary System &middot; Orion Spur</div>
+      </div>
+      <button id="toggle-info-btn" class="dock-btn compact-btn" title="Hide Telemetry">✕</button>
+    </div>
+
+    <div class="atlas-scroll info-body">
+      <p id="info-desc" class="info-desc"></p>
+      <div id="info-stats" class="info-stats"></div>
+      <div id="info-children-wrap" class="info-children-wrap">
+        <div class="info-children-heading">ORBITING &amp; NEARBY</div>
+        <div id="info-children" class="info-children"></div>
+      </div>
+    </div>
+  </aside>
+
+  <button id="open-info-btn" class="hud-panel hud-glass dock-btn reopen-pill reopen-right">
+    <span>ℹ</span><span>Telemetry</span>
+  </button>
+
+  <!-- Bottom Control Dock -->
+  <div id="bottom-dock" class="hud-panel hud-glass">
+    <div class="dock-group dock-divider">
+      <span class="dock-label">Scale</span>
+      <input id="scale-slider" class="scale-slider" type="range" min="0" max="1000" value="440" title="Cosmic Zoom Scale">
+      <span id="scale-readout" class="scale-readout">Solar System</span>
+    </div>
+
+    <div class="dock-group dock-divider">
+      <button id="btn-play" class="dock-btn active" title="Play / Pause (Space)">⏸</button>
+      <button id="btn-speed" class="dock-btn" title="Cycle Orbital Speed">1&times;</button>
+    </div>
+
+    <div class="dock-group">
+      <button id="btn-tour" class="dock-btn" title="Guided Cosmic Auto-Tour (T)">✦ Auto Tour</button>
+      <button id="btn-orbits" class="dock-btn active" title="Toggle Orbital Paths (O)">Orbits</button>
+      <button id="btn-labels" class="dock-btn active" title="Toggle Labels (L)">Labels</button>
+      <button id="btn-audio" class="dock-btn" title="Toggle Ambient Cosmic Audio">♫ Sound</button>
+      <button id="btn-shot" class="dock-btn" title="Save Screenshot">📷</button>
+      <button id="btn-hide-hud" class="dock-btn" title="Cinema Mode / Hide HUD (H)">Cinema</button>
+    </div>
+  </div>
+
+  <button id="hud-restore-btn" class="hud-glass dock-btn">Show HUD (H)</button>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

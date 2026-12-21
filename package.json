@@ -1,0 +1,24 @@
+{
+  "name": "cosmic-universe",
+  "version": "1.0.0",
+  "description": "Real-time photorealistic 3D Universe Explorer built from scratch in WebGL 2 and GLSL 300 es — spanning planets, nebulae, the Milky Way, a relativistic raymarched black hole, neighboring galaxies, and the Cosmic Web.",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "start": "node scripts/dev-server.mjs"
+  },
+  "keywords": [
+    "webgl2",
+    "glsl",
+    "astronomy",
+    "astrophysics",
+    "aerospace",
+    "solar-system",
+    "black-hole",
+    "raymarching",
+    "milky-way",
+    "universe",
+    "procedural-generation"
+  ],
+  "license": "MIT"
+}
