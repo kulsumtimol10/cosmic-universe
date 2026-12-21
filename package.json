@@ -1,24 +1,32 @@
 {
   "name": "cosmic-universe",
-  "version": "1.0.0",
-  "description": "Real-time photorealistic 3D Universe Explorer built from scratch in WebGL 2 and GLSL 300 es — spanning planets, nebulae, the Milky Way, a relativistic raymarched black hole, neighboring galaxies, and the Cosmic Web.",
+  "version": "2.0.0",
+  "description": "Photorealistic 3D Solar System & Astrodynamics Simulator built with Three.js, custom GLSL shaders, NASA/JPL 2K planetary imagery, J2000 Keplerian ephemeris, live spacecraft missions, and a Hohmann transfer orbit planner.",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/dev-server.mjs",
-    "start": "node scripts/dev-server.mjs"
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/dev.mjs --preview",
+    "test": "node --test tests/*.test.js",
+    "fetch-assets": "node scripts/fetch-assets.mjs"
+  },
+  "dependencies": {
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   },
   "keywords": [
+    "threejs",
     "webgl2",
     "glsl",
-    "astronomy",
-    "astrophysics",
     "aerospace",
+    "astrodynamics",
     "solar-system",
-    "black-hole",
-    "raymarching",
-    "milky-way",
-    "universe",
-    "procedural-generation"
+    "keplerian-orbits",
+    "hohmann-transfer",
+    "j2000-ephemeris",
+    "nasa"
   ],
   "license": "MIT"
 }

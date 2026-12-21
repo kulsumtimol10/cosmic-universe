@@ -1,107 +1,134 @@
-// 3D-to-2D screen projection, scale-aware floating labels & click picking
-import { ALL_DESTINATIONS, LABEL_IDS, SOL_ORIGIN } from '../catalog/index.js';
+import * as THREE from 'three';
+import { MISSIONS, MOONS, PLANETS, SUN_DATA } from '../astrodynamics/constants.js';
 
-export class LabelsController {
-  constructor(labelsLayer, onPick) {
-    this.labelsLayer = labelsLayer;
-    this.onPick = onPick;
-    this.labelElements = new Map();
-    this.projectedScreen = new Map();
+/**
+ * Projects subtle, clickable 3D aerospace target labels onto screen space.
+ * Intelligently hides the currently zoomed-in hero body's label so close-up
+ * planetary cinematography remains 100% clean.
+ */
+export class LabelOverlay {
+  constructor(container, onSelect) {
+    this.container = container;
+    this.onSelect = onSelect;
+    this.visible = true;
+    this.items = new Map();
+    this._projVec = new THREE.Vector3();
 
-    for (const id of LABEL_IDS) {
-      const d = ALL_DESTINATIONS.get(id);
-      if (!d) continue;
-      const el = document.createElement('div');
-      el.className = 'space-label';
-      el.style.display = 'none';
-      el.innerHTML = `<span class="dot" style="background:${d.color};color:${d.color};"></span><span>${d.name}</span>`;
-      el.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        this.onPick(id);
-      });
-      labelsLayer.appendChild(el);
-      this.labelElements.set(id, el);
+    this._createEntry(SUN_DATA.id, 'Sun', SUN_DATA.colorHex, 'star');
+    for (const p of PLANETS) {
+      this._createEntry(p.id, p.name, p.colorHex, 'planet');
+    }
+    for (const m of MOONS) {
+      this._createEntry(m.id, m.name, '#b5c8e8', 'moon', m.parent);
+    }
+    for (const ms of MISSIONS) {
+      this._createEntry(ms.id, ms.name, '#4de8ff', 'spacecraft', ms.parent);
+    }
+    this._createEntry('transfer-probe', 'Transfer Probe', '#38e8ff', 'spacecraft', null);
+  }
+
+  _createEntry(id, label, color, kind, parent = null) {
+    const el = document.createElement('button');
+    el.className = `target-label ${kind}`;
+    el.innerHTML = `<span class="reticle" style="background:${color}"></span><span>${label}</span>`;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.onSelect(id);
+    });
+    el.style.display = 'none';
+    this.container.appendChild(el);
+    this.items.set(id, { id, el, kind, parent });
+  }
+
+  setVisible(visible) {
+    this.visible = visible;
+    if (!visible) {
+      for (const item of this.items.values()) {
+        item.el.style.display = 'none';
+      }
     }
   }
 
-  _project(worldPos, eyePos, vpMat) {
-    const rx = worldPos[0] - eyePos[0];
-    const ry = worldPos[1] - eyePos[1];
-    const rz = worldPos[2] - eyePos[2];
-    const cx = vpMat[0]*rx + vpMat[4]*ry + vpMat[8]*rz + vpMat[12];
-    const cy = vpMat[1]*rx + vpMat[5]*ry + vpMat[9]*rz + vpMat[13];
-    const cw = vpMat[3]*rx + vpMat[7]*ry + vpMat[11]*rz + vpMat[15];
-    if (cw <= 0.05) return null;
-    const ndcX = cx / cw;
-    const ndcY = cy / cw;
-    if (Math.abs(ndcX) > 1.05 || Math.abs(ndcY) > 1.05) return null;
-    return {
-      x: (ndcX * 0.5 + 0.5) * window.innerWidth,
-      y: (0.5 - ndcY * 0.5) * window.innerHeight,
-      dist: Math.hypot(rx, ry, rz)
-    };
-  }
+  update(camera, origin, solarSystem, missionManager, focusId, showMissions) {
+    if (!this.visible) return;
 
-  update(cam, bodyPositions, vpSolar, vpDeep, showLabels, hudHidden) {
-    this.projectedScreen.clear();
-    const distToSol = Math.hypot(
-      cam.eyePos[0] - SOL_ORIGIN[0],
-      cam.eyePos[1] - SOL_ORIGIN[1],
-      cam.eyePos[2] - SOL_ORIGIN[2]
-    );
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const camDist = camera.position.length();
 
-    for (const id of LABEL_IDS) {
-      const el = this.labelElements.get(id);
-      const d = ALL_DESTINATIONS.get(id);
-      const pos = bodyPositions.get(id);
-      if (!el || !d || !pos) continue;
+    for (const [id, item] of this.items.entries()) {
+      let helio = null;
 
-      let visible = false;
-      if (d.parent) {
-        visible = (cam.targetId === d.parent || cam.targetId === id) && cam.dist < 28;
-      } else if (d.category === 'solar' && id !== 'solar-system') {
-        visible = distToSol < 440;
-      } else if (id === 'solar-system') {
-        visible = distToSol > 360 && distToSol < 8800;
-      } else if (d.category === 'nebulae') {
-        visible = (cam.targetId === id) || (cam.dist > 340 && cam.dist < 4200 && distToSol < 3600);
-      } else if (id === 'sgr-a') {
-        visible = cam.dist < 6000 && distToSol > 320;
-      } else if (d.category === 'milkyway' || d.category === 'universe') {
-        visible = cam.dist > 650 || cam.targetId === id;
-      }
-
-      if (!visible) {
-        el.style.display = 'none';
-        continue;
-      }
-
-      const vp = (d.category === 'solar' && id !== 'solar-system') ? vpSolar : vpDeep;
-      const pt = this._project(pos, cam.eyePos, vp);
-      if (!pt) {
-        el.style.display = 'none';
-        continue;
-      }
-
-      this.projectedScreen.set(id, pt);
-      if (showLabels && !hudHidden) {
-        el.style.display = 'flex';
-        el.style.left = pt.x.toFixed(1) + 'px';
-        el.style.top = (pt.y - 16).toFixed(1) + 'px';
-        el.classList.toggle('is-focused', cam.targetId === id);
+      if (item.kind === 'spacecraft') {
+        if (!showMissions) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        if (id === 'transfer-probe' && !missionManager.transferActive) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        helio = missionManager.getHeliocentricPos(id);
       } else {
-        el.style.display = 'none';
+        helio = solarSystem.getHeliocentricPos(id);
       }
-    }
-  }
 
-  pickAt(mx, my) {
-    let bestId = null;
-    let bestD = 42;
-    for (const [id, pt] of this.projectedScreen.entries()) {
-      const d = Math.hypot(pt.x - mx, pt.y - my);
-      if (d < bestD) { bestD = d; bestId = id; }
+      if (!helio) {
+        item.el.style.display = 'none';
+        continue;
+      }
+
+      // Hide focused body label when zoomed close in for unobstructed cinematography
+      if (id === focusId && camDist < Math.max(helio.radius * 12, 18)) {
+        item.el.style.display = 'none';
+        continue;
+      }
+
+      // Only show moons when focused on their parent planet, themselves, or sibling spacecraft
+      if (item.kind === 'moon') {
+        const focusedObj = solarSystem.bodies.get(focusId);
+        const focusedMission = missionManager.spacecraft.get(focusId);
+        const related =
+          focusId === item.parent ||
+          focusId === id ||
+          focusedObj?.data?.parent === item.parent ||
+          focusedMission?.data?.parent === item.parent;
+        if (!related) {
+          item.el.style.display = 'none';
+          continue;
+        }
+      }
+
+      // Keep ISS & JWST labels scoped to Earth/Moon/Spacecraft views so Overview never overlaps Earth
+      if ((id === 'iss' || id === 'jwst') && focusId !== 'earth' && focusId !== 'iss' && focusId !== 'jwst' && focusId !== 'moon') {
+        item.el.style.display = 'none';
+        continue;
+      }
+
+      const wx = helio.x - origin.x;
+      const wy = helio.y - origin.y + helio.radius * 1.18;
+      const wz = helio.z - origin.z;
+
+      this._projVec.set(wx, wy, wz).project(camera);
+
+      // Clip behind camera or outside viewport bounds
+      if (
+        this._projVec.z < -1 ||
+        this._projVec.z > 1 ||
+        this._projVec.x < -0.96 ||
+        this._projVec.x > 0.96 ||
+        this._projVec.y < -0.94 ||
+        this._projVec.y > 0.94
+      ) {
+        item.el.style.display = 'none';
+        continue;
+      }
+
+      const sx = (this._projVec.x * 0.5 + 0.5) * w;
+      const sy = (-this._projVec.y * 0.5 + 0.5) * h - 10;
+
+      item.el.style.display = 'inline-flex';
+      item.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
     }
-    if (bestId) this.onPick(bestId);
   }
 }
