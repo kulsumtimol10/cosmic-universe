@@ -62,7 +62,7 @@ export class StarSky {
       map: tex,
       side: THREE.BackSide,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       color: new THREE.Color(0x5d6c88)
     });
 
@@ -144,7 +144,7 @@ export class StarSky {
         },
         transparent: true,
         depthWrite: false,
-        depthTest: false,
+        depthTest: true,
         blending: THREE.AdditiveBlending
       });
 

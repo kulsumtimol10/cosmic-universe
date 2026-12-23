@@ -63,10 +63,11 @@ export class CameraRig {
     const up = new THREE.Vector3(0, 1, 0);
     const right = new THREE.Vector3().crossVectors(up, toSun).normalize();
 
-    // Distance multiplier tailored to planet rings, spacecraft, or overview
+    // Distance multiplier tailored to planet rings, comet tails, spacecraft, or overview
     let distMult = 3.35;
     if (focusId === 'saturn') distMult = 4.65;
     else if (focusId === 'uranus') distMult = 4.1;
+    else if (focusId === 'halley') distMult = 11.5;
     else if (focusId === 'iss' || focusId === 'jwst' || focusId === 'parker' || focusId === 'voyager1' || focusId === 'transfer-probe') {
       distMult = 2.9;
     }
@@ -82,6 +83,28 @@ export class CameraRig {
         .addScaledVector(up, 0.22)
         .normalize()
         .multiplyScalar(dist);
+    }
+
+    if (preset === 'aurora') {
+      // ISS-style night polar pass framing Earth's emerald Aurora Borealis + night city lights + twilight rim
+      return toSun
+        .clone()
+        .multiplyScalar(-0.48)
+        .addScaledVector(right, 0.48)
+        .addScaledVector(up, 0.74)
+        .normalize()
+        .multiplyScalar(dist * 0.96);
+    }
+
+    if (preset === 'backlit') {
+      // Cassini backlit eclipse angle looking through forward-scattered rings toward the Sun
+      return toSun
+        .clone()
+        .multiplyScalar(-0.84)
+        .addScaledVector(right, 0.34)
+        .addScaledVector(up, 0.42)
+        .normalize()
+        .multiplyScalar(dist * 1.05);
     }
 
     if (preset === 'overview') {

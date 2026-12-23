@@ -7,6 +7,11 @@ import {
   sampleTransferPoint
 } from '../astrodynamics/transfers.js';
 import {
+  computeLambertTransfer,
+  sampleLambertArc,
+  sampleLambertPoint
+} from '../astrodynamics/lambert.js';
+import {
   buildISSModel,
   buildJWSTModel,
   buildParkerModel,
@@ -167,9 +172,9 @@ export class MissionManager {
 
     const geom = new THREE.BufferGeometry();
     const mat = new THREE.LineBasicMaterial({
-      color: 0x38e8ff,
+      vertexColors: true,
       transparent: true,
-      opacity: 0.92
+      opacity: 0.95
     });
     this.transferLine = new THREE.Line(geom, mat);
     this.transferLine.visible = false;
@@ -213,20 +218,54 @@ export class MissionManager {
     return this.transferPlan;
   }
 
+  /**
+   * Plan and display a true 3D ballistic Lambert intercept between originId at launchJd
+   * and targetId at (launchJd + tofDays).
+   */
+  planLambertTransfer(originId, targetId, launchJd, tofDays, scaleMode) {
+    const plan = computeLambertTransfer(originId, targetId, launchJd, tofDays);
+    if (!plan) return null;
+    this.transferPlan = plan;
+    this._refreshTransferGeometry(scaleMode);
+    return plan;
+  }
+
   _refreshTransferGeometry(scaleMode) {
     if (!this.transferPlan) return;
-    const pts = sampleTransferArc(this.transferPlan, scaleMode, 140);
-    const vecs = pts.map((p) => new THREE.Vector3(p.x, p.y, p.z));
+    const isLambert = this.transferPlan.mode === 'lambert';
+    const pts = isLambert
+      ? sampleLambertArc(this.transferPlan, scaleMode, 160)
+      : sampleTransferArc(this.transferPlan, scaleMode, 140);
+
+    const posArr = new Float32Array(pts.length * 3);
+    const colArr = new Float32Array(pts.length * 3);
+    const cStart = new THREE.Color(0x38e8ff);
+    const cEnd = new THREE.Color(0xffbe55);
+    const cMix = new THREE.Color();
+
+    for (let i = 0; i < pts.length; i++) {
+      posArr[i * 3 + 0] = pts[i].x;
+      posArr[i * 3 + 1] = pts[i].y;
+      posArr[i * 3 + 2] = pts[i].z;
+      cMix.lerpColors(cStart, cEnd, i / Math.max(1, pts.length - 1));
+      colArr[i * 3 + 0] = cMix.r;
+      colArr[i * 3 + 1] = cMix.g;
+      colArr[i * 3 + 2] = cMix.b;
+    }
+
     this.transferLine.geometry.dispose();
-    this.transferLine.geometry = new THREE.BufferGeometry().setFromPoints(vecs);
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+    geom.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+    this.transferLine.geometry = geom;
     this.transferLine.visible = true;
 
     const { depDot, arrDot } = this.transferMarkers.userData;
-    const first = vecs[0];
-    const last = vecs[vecs.length - 1];
-    depDot.position.copy(first);
-    arrDot.position.copy(last);
-    const markerScale = scaleMode === 'true' ? 180 : 1.0;
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    depDot.position.set(first.x, first.y, first.z);
+    arrDot.position.set(last.x, last.y, last.z);
+    const markerScale = scaleMode === 'true' ? 180 : 1.15;
     depDot.scale.setScalar(markerScale);
     arrDot.scale.setScalar(markerScale);
     this.transferMarkers.visible = true;
@@ -238,6 +277,26 @@ export class MissionManager {
     this.transferProgress = 0;
     this.transferProbe.visible = true;
     return plan;
+  }
+
+  launchLambertIntercept(originId, targetId, launchJd, tofDays, scaleMode) {
+    const plan = this.planLambertTransfer(originId, targetId, launchJd, tofDays, scaleMode);
+    if (!plan) return null;
+    this.transferActive = true;
+    this.transferProgress = 0;
+    this.transferProbe.visible = true;
+    return plan;
+  }
+
+  /**
+   * When a real 3D Lambert intercept is active in flight, returns the synchronized
+   * Julian Date so planets move in exact Keplerian lockstep with the probe!
+   */
+  getSynchronizedInterceptJd() {
+    if (!this.transferActive || !this.transferPlan || this.transferPlan.mode !== 'lambert') {
+      return null;
+    }
+    return this.transferPlan.launchJd + this.transferProgress * this.transferPlan.tofDays;
   }
 
   clearTransfer() {
@@ -329,15 +388,24 @@ export class MissionManager {
       meshScale: vScale
     });
 
-    // 5. Active Hohmann Transfer Probe animation
+    // 5. Active Interplanetary Transfer Probe animation (Lambert 3D intercept or Hohmann)
     if (this.transferActive && this.transferPlan) {
       this.transferProgress = Math.min(1, this.transferProgress + dtSec * this.transferSpeed);
-      const pt = sampleTransferPoint(this.transferPlan, this.transferProgress, scaleMode);
-      const ahead = sampleTransferPoint(
-        this.transferPlan,
-        Math.min(1, this.transferProgress + 0.008),
-        scaleMode
-      );
+      const isLambert = this.transferPlan.mode === 'lambert';
+      const pt = isLambert
+        ? sampleLambertPoint(this.transferPlan, this.transferProgress, scaleMode)
+        : sampleTransferPoint(this.transferPlan, this.transferProgress, scaleMode);
+      const ahead = isLambert
+        ? sampleLambertPoint(
+            this.transferPlan,
+            Math.min(1, this.transferProgress + 0.008),
+            scaleMode
+          )
+        : sampleTransferPoint(
+            this.transferPlan,
+            Math.min(1, this.transferProgress + 0.008),
+            scaleMode
+          );
       const pScale = scaleMode === 'true' ? 0.08 : 0.34;
       this.transferTelemetry = {
         ...pt,

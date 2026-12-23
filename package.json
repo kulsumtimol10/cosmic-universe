@@ -1,6 +1,6 @@
 {
   "name": "cosmic-universe",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Photorealistic 3D Solar System & Astrodynamics Simulator built with Three.js, custom GLSL shaders, NASA/JPL 2K planetary imagery, J2000 Keplerian ephemeris, live spacecraft missions, and a Hohmann transfer orbit planner.",
   "type": "module",
   "scripts": {

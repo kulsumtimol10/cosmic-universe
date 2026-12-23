@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MISSIONS, MOONS, PLANETS, SUN_DATA } from '../astrodynamics/constants.js';
+import { COMET_HALLEY, MISSIONS, MOONS, PLANETS, SUN_DATA } from '../astrodynamics/constants.js';
 
 /**
  * Projects subtle, clickable 3D aerospace target labels onto screen space.
@@ -18,6 +18,7 @@ export class LabelOverlay {
     for (const p of PLANETS) {
       this._createEntry(p.id, p.name, p.colorHex, 'planet');
     }
+    this._createEntry(COMET_HALLEY.id, COMET_HALLEY.name, COMET_HALLEY.colorHex, 'planet');
     for (const m of MOONS) {
       this._createEntry(m.id, m.name, '#b5c8e8', 'moon', m.parent);
     }

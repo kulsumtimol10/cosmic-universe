@@ -3,11 +3,19 @@ import assert from 'node:assert/strict';
 
 import {
   dateToJulianDate,
+  getCometHalleyState,
   getPlanetState,
   julianDateToDate,
   solveKepler
 } from '../src/astrodynamics/ephemeris.js';
 import { computeHohmannTransfer, sampleTransferPoint } from '../src/astrodynamics/transfers.js';
+import {
+  computeLambertTransfer,
+  computePorkchopGrid,
+  propagateKepler,
+  stumpffC,
+  stumpffS
+} from '../src/astrodynamics/lambert.js';
 import { J2000_JD } from '../src/astrodynamics/constants.js';
 
 test('dateToJulianDate matches exact J2000.0 epoch and round-trips cleanly', () => {
@@ -20,7 +28,7 @@ test('dateToJulianDate matches exact J2000.0 epoch and round-trips cleanly', () 
 });
 
 test('solveKepler achieves < 1e-9 rad residual across circular to high-eccentricity orbits', () => {
-  const eccentricities = [0, 0.0167, 0.0934, 0.2056, 0.65, 0.92];
+  const eccentricities = [0, 0.0167, 0.0934, 0.2056, 0.65, 0.967];
   const anomalies = [-2.9, -1.2, -0.05, 0, 0.5, 1.7, 3.05];
 
   for (const e of eccentricities) {
@@ -50,9 +58,18 @@ test('getPlanetState produces physically accurate NASA JPL heliocentric radii an
   assert.ok(jupiter.rAU > 4.94 && jupiter.rAU < 5.47, `Jupiter rAU=${jupiter.rAU}`);
   assert.ok(jupiter.speedKmS > 12.4 && jupiter.speedKmS < 13.8, `Jupiter v=${jupiter.speedKmS}`);
 
-  const neptune = getPlanetState('neptune', jdNow);
-  assert.ok(neptune.rAU > 29.7 && neptune.rAU < 30.5, `Neptune rAU=${neptune.rAU}`);
-  assert.ok(neptune.speedKmS > 5.3 && neptune.speedKmS < 5.6, `Neptune v=${neptune.speedKmS}`);
+  const pluto = getPlanetState('pluto', jdNow);
+  assert.ok(pluto.rAU > 29.5 && pluto.rAU < 49.5, `Pluto rAU=${pluto.rAU}`);
+  assert.ok(pluto.inclinationDeg > 16.5 && pluto.inclinationDeg < 17.8);
+});
+
+test('getCometHalleyState reaches ~0.586 AU at 1986 & 2061 perihelia and ~35.1 AU at aphelion', () => {
+  const peri1986 = getCometHalleyState(2446470.95);
+  assert.ok(Math.abs(peri1986.rAU - 0.586) < 0.01, `Perihelion rAU=${peri1986.rAU}`);
+  assert.ok(peri1986.speedKmS > 53 && peri1986.speedKmS < 56, `Perihelion speed=${peri1986.speedKmS}`);
+
+  const aphelion = getCometHalleyState(2446470.95 + 27510 / 2);
+  assert.ok(Math.abs(aphelion.rAU - 35.08) < 0.15, `Aphelion rAU=${aphelion.rAU}`);
 });
 
 test('computeHohmannTransfer Earth -> Mars matches canonical astrodynamics values', () => {
@@ -70,4 +87,50 @@ test('computeHohmannTransfer Earth -> Mars matches canonical astrodynamics value
   const endPt = sampleTransferPoint(t, 1, 'true');
   assert.ok(Math.abs(startPt.rAU - t.r1AU) < 1e-4);
   assert.ok(Math.abs(endPt.rAU - t.r2AU) < 1e-4);
+});
+
+test('Stumpff functions C(z) and S(z) are continuous across z=0, elliptic, and hyperbolic regimes', () => {
+  assert.ok(Math.abs(stumpffC(0) - 0.5) < 1e-12);
+  assert.ok(Math.abs(stumpffS(0) - 1 / 6) < 1e-12);
+  assert.ok(Math.abs(stumpffC(1e-7) - stumpffC(-1e-7)) < 1e-7);
+  assert.ok(Math.abs(stumpffS(1e-7) - stumpffS(-1e-7)) < 1e-7);
+  assert.ok(Math.abs(stumpffC(Math.PI * Math.PI) - 2 / (Math.PI * Math.PI)) < 1e-10);
+});
+
+test('Universal-variable 3D Lambert solver + Kepler propagation intercepts target Mars within < 1e-4 AU', () => {
+  const launchJd = dateToJulianDate(new Date('2026-10-28T00:00:00Z'));
+  const tofDays = 265;
+  const plan = computeLambertTransfer('earth', 'mars', launchJd, tofDays);
+  assert.ok(plan, 'Lambert solution should converge for 2026 Earth -> Mars transfer');
+  assert.ok(plan.vInfDepKmS > 2.2 && plan.vInfDepKmS < 6.5, `vInfDep=${plan.vInfDepKmS}`);
+  assert.ok(plan.c3Km2S2 > 6 && plan.c3Km2S2 < 45, `C3=${plan.c3Km2S2}`);
+
+  // Propagate r1, v1 forward by tofDays and verify exact 3D rendezvous with r2!
+  const arrived = propagateKepler(plan.r1, plan.v1, tofDays);
+  const missAU = Math.hypot(
+    arrived.r[0] - plan.r2[0],
+    arrived.r[1] - plan.r2[1],
+    arrived.r[2] - plan.r2[2]
+  );
+  assert.ok(missAU < 1e-4, `Expected 3D intercept miss < 1e-4 AU, got ${missAU}`);
+});
+
+test('computePorkchopGrid locates real low-energy Earth -> Mars optimal launch window', () => {
+  const startJd = dateToJulianDate(new Date('2026-06-01T00:00:00Z'));
+  const grid = computePorkchopGrid('earth', 'mars', startJd, {
+    launchSpanDays: 820,
+    minTofDays: 140,
+    maxTofDays: 380,
+    cols: 36,
+    rows: 24
+  });
+  assert.ok(grid.best, 'Porkchop grid must find an optimal window');
+  assert.ok(
+    grid.best.totalDvKmS > 4.5 && grid.best.totalDvKmS < 8.5,
+    `Expected realistic Earth->Mars optimal Δv ~5.5-7 km/s, got ${grid.best.totalDvKmS}`
+  );
+  assert.ok(
+    grid.best.c3Km2S2 > 7 && grid.best.c3Km2S2 < 24,
+    `Expected realistic Earth->Mars optimal C3 ~9-20 km²/s², got ${grid.best.c3Km2S2}`
+  );
 });

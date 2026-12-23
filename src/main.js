@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { dateToJulianDate } from './astrodynamics/ephemeris.js';
 import { CosmosRenderer } from './engine/renderer.js';
 import { StarSky } from './engine/starSky.js';
+import { ConstellationOverlay } from './engine/constellations.js';
 import { SolarSystem } from './engine/solarSystem.js';
 import { CameraRig } from './engine/cameraRig.js';
 import { MissionManager } from './missions/missionManager.js';
@@ -15,14 +16,19 @@ const bootOverlay = document.getElementById('boot-overlay');
 const bootStatus = document.getElementById('boot-status');
 const bootBar = document.getElementById('boot-bar');
 
-// Deep-link URL parameters: ?view=earth|saturn|mars|jupiter|sun|overview|iss|jwst|parker|voyager1
-// &scale=explorer|true &hud=0|1 &drawer=1 &transfer=earth-mars
+// Deep-link URL parameters:
+// ?view=earth|saturn|mars|jupiter|pluto|halley|sun|overview|iss|jwst|parker|voyager1
+// &preset=terminator|daylight|aurora|backlit|overview
+// &date=2061-07-28 &scale=explorer|true &hud=0|1 &drawer=1 &constellations=1 &lambert=earth-mars
 const params = new URLSearchParams(window.location.search);
 const initialView = (params.get('view') || 'earth').toLowerCase();
+const initialPreset = params.get('preset') || '';
+const initialDateParam = params.get('date') || '';
 const initialScale = params.get('scale') === 'true' ? 'true' : 'explorer';
 const initialHudHidden = params.get('hud') === '0';
 const initialDrawerOpen = params.get('drawer') === '1';
-const initialTransfer = params.get('transfer') || '';
+const initialConstellations = params.get('constellations') === '1';
+const initialLambert = params.get('lambert') || params.get('transfer') || '';
 
 // Asset loading manager driving the telemetry boot bar
 const loadingManager = new THREE.LoadingManager();
@@ -42,7 +48,6 @@ loadingManager.onProgress = (url, loaded, total) => {
 loadingManager.onLoad = () => {
   setTimeout(dismissBoot, 180);
 };
-// Safety fallback in case browser caches textures synchronously
 setTimeout(dismissBoot, 4500);
 
 const textureLoader = new THREE.TextureLoader(loadingManager);
@@ -50,13 +55,16 @@ const textureLoader = new THREE.TextureLoader(loadingManager);
 // Core engine components
 const engine = new CosmosRenderer(canvas);
 const starSky = new StarSky(engine.scene, textureLoader);
+const constellations = new ConstellationOverlay(engine.scene);
 const solarSystem = new SolarSystem(engine.scene, textureLoader, engine.getMaxAnisotropy());
 const missionManager = new MissionManager(engine.scene);
 const cameraRig = new CameraRig(engine.camera, canvas);
 const synth = new SpaceSynth();
 
 // Simulation state
-let simJd = dateToJulianDate(new Date());
+let simJd = initialDateParam
+  ? dateToJulianDate(new Date(`${initialDateParam}T12:00:00Z`))
+  : dateToJulianDate(new Date());
 let paused = false;
 let rateIndex = 2; // default 1 hr/s so Earth & clouds glide gently alive
 let scaleMode = initialScale;
@@ -65,16 +73,52 @@ let isOverview = initialView === 'overview';
 let showMissions = true;
 let showLabels = true;
 
+// Guided Cinematic Aerospace Odyssey Tour
+const TOUR_STOPS = [
+  { id: 'earth', preset: 'terminator', caption: 'EARTH // NASA Blue Marble · Rayleigh Scattering · ISS in 51.6° LEO' },
+  { id: 'earth', preset: 'aurora', caption: 'AURORA BOREALIS // Night-Side Geomagnetic Oval & Black Marble City Lights' },
+  { id: 'mars', preset: 'terminator', caption: 'MARS // Valles Marineris · Thin Dusty Atmosphere · Phobos' },
+  { id: 'jupiter', preset: 'terminator', caption: 'JUPITER // Oblate Cloud Bands & Analytical Io Solar Eclipse Transit' },
+  { id: 'saturn', preset: 'backlit', caption: 'SATURN // Cassini Forward-Scattered Ice Rings & Hexagonal Polar Vortex' },
+  { id: 'halley', preset: 'terminator', date: '2061-07-28', caption: 'COMET 1P/HALLEY // 2061 Perihelion (0.586 AU) · Anti-Solar Ion & Dust Tails' },
+  { id: 'jwst', preset: 'terminator', date: 'now', caption: 'JWST // Sun–Earth L2 Halo Orbit · 18-Segment Gold Primary Mirror' }
+];
+let tourActive = false;
+let tourIndex = 0;
+let tourTimer = 0;
+
+function stopTour() {
+  if (!tourActive) return;
+  tourActive = false;
+  hud.setTourUI(false);
+}
+
+function advanceTour(idx) {
+  tourIndex = idx % TOUR_STOPS.length;
+  tourTimer = 0;
+  const stop = TOUR_STOPS[tourIndex];
+  if (stop.date === 'now') {
+    simJd = dateToJulianDate(new Date());
+  } else if (stop.date) {
+    simJd = dateToJulianDate(new Date(`${stop.date}T12:00:00Z`));
+  }
+  solarSystem.computeHeliocentricPositions(simJd);
+  missionManager.computeHeliocentricPositions(simJd, scaleMode, solarSystem, 0);
+  focusOnBody(stop.id, stop.preset, false, true);
+  hud.setTourUI(true, `ODYSSEY ${tourIndex + 1}/${TOUR_STOPS.length} · ${stop.caption}`);
+}
+
 function getFocusHelioPos(id) {
   return missionManager.getHeliocentricPos(id) || solarSystem.getHeliocentricPos(id);
 }
 
-function focusOnBody(id, preset = 'terminator', openInspector = false) {
+function focusOnBody(id, preset = 'terminator', openInspector = false, fromTour = false) {
+  if (!fromTour) stopTour();
   focusId = id;
   isOverview = false;
   solarSystem.setSelectedId(id);
   const pos = getFocusHelioPos(id);
-  cameraRig.focusOn(id, pos, preset, 1.35);
+  cameraRig.focusOn(id, pos, preset, 1.45);
   hud.setActiveFocus(id, preset, false);
   if (openInspector) {
     hud.setDrawerOpen(true);
@@ -84,6 +128,7 @@ function focusOnBody(id, preset = 'terminator', openInspector = false) {
 }
 
 function goToOverview() {
+  stopTour();
   focusId = 'sun';
   isOverview = true;
   solarSystem.setSelectedId('sun');
@@ -93,6 +138,40 @@ function goToOverview() {
   synth.playWarpChime();
 }
 
+function triggerCelestialEvent(eventId) {
+  stopTour();
+  if (eventId === 'earth-aurora') {
+    missionManager.clearTransfer();
+    simJd = dateToJulianDate(new Date());
+    solarSystem.computeHeliocentricPositions(simJd);
+    missionManager.computeHeliocentricPositions(simJd, scaleMode, solarSystem, 0);
+    focusOnBody('earth', 'aurora', false);
+  } else if (eventId === 'halley-2061') {
+    missionManager.clearTransfer();
+    simJd = dateToJulianDate(new Date('2061-07-28T12:00:00Z'));
+    solarSystem.computeHeliocentricPositions(simJd);
+    missionManager.computeHeliocentricPositions(simJd, scaleMode, solarSystem, 0);
+    focusOnBody('halley', 'terminator', true);
+  } else if (eventId === 'saturn-backlit') {
+    missionManager.clearTransfer();
+    focusOnBody('saturn', 'backlit', false);
+  } else if (eventId === 'jupiter-eclipse') {
+    missionManager.clearTransfer();
+    focusOnBody('jupiter', 'terminator', true);
+  } else if (eventId === 'mars-lambert-window') {
+    hud.setDrawerOpen(true);
+    hud.setActiveTab('transfers');
+    hud.transferPanel.setPair('earth', 'mars', true);
+    if (hud.transferPanel.grid?.best) {
+      const b = hud.transferPanel.grid.best;
+      missionManager.launchLambertIntercept('earth', 'mars', b.launchJd, b.tofDays, scaleMode);
+      goToOverview();
+      hud.setDrawerOpen(true);
+      hud.setActiveTab('transfers');
+    }
+  }
+}
+
 const labels = new LabelOverlay(labelsLayer, (id) => focusOnBody(id, 'terminator', true));
 
 const hud = new MissionHud({
@@ -100,6 +179,7 @@ const hud = new MissionHud({
   onFocus: (id) => focusOnBody(id, 'terminator', true),
   onOverview: () => goToOverview(),
   onCameraPreset: (preset) => {
+    stopTour();
     const pos = getFocusHelioPos(focusId);
     cameraRig.focusOn(focusId, pos, preset, 0.95);
   },
@@ -126,6 +206,21 @@ const hud = new MissionHud({
     missionManager.setVisible(showMissions);
     return showMissions;
   },
+  onToggleConstellations: () => {
+    const next = !constellations.visible;
+    constellations.setVisible(next);
+    return next;
+  },
+  onToggleTour: () => {
+    if (tourActive) {
+      stopTour();
+      return false;
+    }
+    tourActive = true;
+    advanceTour(0);
+    return true;
+  },
+  onTriggerEvent: (eventId) => triggerCelestialEvent(eventId),
   onToggleAudio: () => synth.toggle(),
   onStepTimeRate: (delta) => {
     paused = false;
@@ -137,28 +232,39 @@ const hud = new MissionHud({
     hud.updateTimeControls(simJd, paused, rateIndex);
   },
   onResetLiveNow: () => {
+    missionManager.clearTransfer();
     simJd = dateToJulianDate(new Date());
     paused = false;
     rateIndex = 0; // 1x real time
     hud.updateTimeControls(simJd, paused, rateIndex);
-    hud.transferPanel.refreshMetrics();
+    hud.transferPanel.recomputePorkchop(false);
   },
   onSetDate: (date) => {
+    missionManager.clearTransfer();
     simJd = dateToJulianDate(date);
     hud.updateTimeControls(simJd, paused, rateIndex);
-    hud.transferPanel.refreshMetrics();
+    hud.transferPanel.recomputePorkchop(false);
   },
-  onPreviewTransfer: (originId, targetId) => {
-    missionManager.planTransfer(originId, targetId, simJd, scaleMode);
+  onPreviewLambert: (originId, targetId, launchJd, tofDays) => {
+    stopTour();
+    simJd = launchJd;
+    missionManager.transferActive = false;
+    missionManager.transferProbe.visible = false;
+    missionManager.planLambertTransfer(originId, targetId, launchJd, tofDays, scaleMode);
     if (!showMissions) {
       showMissions = true;
       missionManager.setVisible(true);
       document.getElementById('btn-missions').classList.add('active');
     }
     goToOverview();
+    hud.setDrawerOpen(true);
+    hud.setActiveTab('transfers');
   },
-  onLaunchTransfer: (originId, targetId) => {
-    missionManager.launchTransferProbe(originId, targetId, simJd, scaleMode);
+  onLaunchLambert: (originId, targetId, launchJd, tofDays) => {
+    stopTour();
+    simJd = launchJd;
+    paused = false;
+    missionManager.launchLambertIntercept(originId, targetId, launchJd, tofDays, scaleMode);
     if (!showMissions) {
       showMissions = true;
       missionManager.setVisible(true);
@@ -180,19 +286,20 @@ const hud = new MissionHud({
   }
 });
 
-// Raycast click-to-focus on planets, moons, and spacecraft
+// Raycast click-to-focus on planets, moons, comet, and spacecraft
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downPos = null;
 
 canvas.addEventListener('pointerdown', (e) => {
   downPos = { x: e.clientX, y: e.clientY };
+  if (tourActive) stopTour();
 });
 canvas.addEventListener('pointerup', (e) => {
   if (!downPos) return;
   const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
   downPos = null;
-  if (dist > 6) return; // drag orbit, not a click
+  if (dist > 6) return;
 
   pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -207,28 +314,38 @@ canvas.addEventListener('pointerup', (e) => {
   }
 });
 
-// Apply initial scale, deep-link view, transfer preview, and HUD visibility
+// Apply initial scale, constellations, deep-link Lambert intercept, and HUD state
 if (scaleMode === 'true') {
   solarSystem.setScaleMode('true', simJd);
   missionManager.onScaleModeChanged('true');
   hud.setScaleModeUI('true');
 }
+if (initialConstellations) {
+  constellations.setVisible(true);
+  document.getElementById('btn-constellations').classList.add('active');
+}
 
 solarSystem.computeHeliocentricPositions(simJd);
 missionManager.computeHeliocentricPositions(simJd, scaleMode, solarSystem, 0);
 
-if (initialTransfer.includes('-')) {
-  const [orig, tgt] = initialTransfer.split('-');
+if (initialLambert.includes('-')) {
+  const [orig, tgt] = initialLambert.split('-');
   try {
-    missionManager.launchTransferProbe(orig, tgt, simJd, scaleMode);
-    missionManager.transferProgress = 0.42;
-    hud.transferPanel.setPair(orig, tgt);
+    hud.transferPanel.setPair(orig, tgt, false);
+    const best = hud.transferPanel.grid?.best;
+    if (best) {
+      missionManager.launchLambertIntercept(orig, tgt, best.launchJd, best.tofDays, scaleMode);
+      missionManager.transferProgress = 0.45;
+      simJd = missionManager.getSynchronizedInterceptJd();
+      solarSystem.computeHeliocentricPositions(simJd);
+      missionManager.computeHeliocentricPositions(simJd, scaleMode, solarSystem, 0);
+    }
   } catch {
     // ignore invalid query pair
   }
 }
 
-const initPreset = isOverview ? 'overview' : 'terminator';
+const initPreset = initialPreset || (isOverview ? 'overview' : 'terminator');
 solarSystem.setSelectedId(focusId);
 cameraRig.snapTo(focusId, getFocusHelioPos(focusId), initPreset);
 hud.setActiveFocus(focusId, initPreset, isOverview);
@@ -236,7 +353,7 @@ hud.updateTimeControls(simJd, paused, rateIndex);
 
 if (initialDrawerOpen) {
   hud.setDrawerOpen(true);
-  if (initialTransfer) hud.setActiveTab('transfers');
+  if (initialLambert) hud.setActiveTab('transfers');
 }
 if (initialHudHidden) {
   hud.setCinemaMode(true);
@@ -244,7 +361,7 @@ if (initialHudHidden) {
   if (exitBtn) exitBtn.style.display = 'none';
 }
 
-// Main simulation & rendering loop (strictly clamped dt for zero frame-1 spikes)
+// Main simulation & rendering loop
 let lastTs = null;
 let elapsedSec = 0;
 let uiTickAccum = 0;
@@ -256,13 +373,25 @@ function animate(now) {
   lastTs = now;
   elapsedSec += dt;
 
-  if (!paused) {
+  // Guided Tour timer
+  if (tourActive) {
+    tourTimer += dt;
+    if (tourTimer >= 8.5) {
+      advanceTour(tourIndex + 1);
+    }
+  }
+
+  // Synchronize J2000 clock in exact Keplerian lockstep during active 3D Lambert intercept!
+  const syncedJd = missionManager.getSynchronizedInterceptJd();
+  if (syncedJd !== null && !paused) {
+    simJd = syncedJd;
+  } else if (!paused) {
     simJd += dt * TIME_RATES[rateIndex].daysPerSec;
   }
 
   // 1. Float64 heliocentric ephemeris & missions
   solarSystem.computeHeliocentricPositions(simJd);
-  missionManager.computeHeliocentricPositions(simJd, scaleMode, solarSystem, dt);
+  missionManager.computeHeliocentricPositions(simJd, scaleMode, solarSystem, paused ? 0 : dt);
 
   // 2. Floating-origin camera update
   const targetHelio = getFocusHelioPos(focusId);
@@ -273,6 +402,7 @@ function animate(now) {
   solarSystem.updateOrbitFade(engine.camera.position, focusId, hud.cinemaMode);
   missionManager.applyFloatingOrigin(origin, sunWorldPos, elapsedSec, focusId, hud.cinemaMode);
   starSky.update(engine.camera, sunWorldPos);
+  constellations.update(engine.camera);
 
   // 4. HDR Render + selective UnrealBloom + ACES Filmic tone mapping
   engine.render();

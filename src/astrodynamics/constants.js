@@ -33,7 +33,8 @@ export const SCALE_CONFIG = {
       jupiter: 5.4,
       saturn: 4.55,
       uranus: 2.55,
-      neptune: 2.48
+      neptune: 2.48,
+      pluto: 0.56
     }
   },
   trueScale: {
@@ -365,8 +366,73 @@ export const PLANETS = [
     },
     description:
       'Outermost major planet, discovered mathematically from gravitational perturbations before it was ever seen. Supersonic methane winds whip across its upper cloud decks at over 2,100 km/h.'
+  },
+  {
+    id: 'pluto',
+    name: 'Pluto',
+    classification: 'Kuiper Belt Dwarf Planet',
+    radiusKm: 1188.3,
+    oblateness: 0.0,
+    massKg: '1.303 × 10²²',
+    surfaceGravityMs2: 0.62,
+    escapeVelocityKmS: 1.21,
+    rotationPeriodHours: -153.29,
+    axialTiltDeg: 122.53,
+    orbitalPeriodDays: 90_560,
+    meanTempK: 44,
+    colorHex: '#d4bfa8',
+    orbitColor: '#9c8a7c',
+    texture: './textures/2k_mercury.jpg',
+    tint: [1.06, 0.94, 0.84],
+    brdfMode: 1,
+    bumpScale: 0.015,
+    atmosphere: {
+      scale: 1.04,
+      rayleighColor: [0.46, 0.72, 1.0],
+      mieColor: [0.68, 0.84, 1.0],
+      intensity: 0.52,
+      density: 0.65,
+      sunsetTint: [0.5, 0.68, 0.95]
+    },
+    j2000: {
+      a: 39.48211675, aDot: -0.00031596,
+      e: 0.24882730, eDot: 0.00005170,
+      I: 17.14001206, IDot: 0.00004818,
+      L: 238.92903833, LDot: 145.20780515,
+      wBar: 224.06891629, wBarDot: -0.04062942,
+      O: 110.30393684, ODot: -0.01183482
+    },
+    description:
+      'Icy Kuiper Belt dwarf planet visited by NASA’s New Horizons in 2015, revealing nitrogen-ice plains (Sputnik Planitia), water-ice mountains, and a tenuous blue hydrocarbon haze.'
   }
 ];
+
+export const COMET_HALLEY = {
+  id: 'halley',
+  name: '1P/Halley',
+  fullName: 'Comet 1P/Halley',
+  classification: 'Short-Period Retrograde Comet',
+  radiusKm: 5.5,
+  explorerRadius: 0.36,
+  massKg: '2.2 × 10¹⁴',
+  surfaceGravityMs2: 0.0002,
+  escapeVelocityKmS: 0.002,
+  orbitalPeriodDays: 27_510, // ~75.32 years
+  colorHex: '#7ce8ff',
+  orbitColor: '#56cce8',
+  // Official JPL small-body elements (perihelion 1986-02-09.45 UTC = JD 2446470.95)
+  elements: {
+    a: 17.834144,
+    e: 0.9671429,
+    I: 162.26269,
+    omega: 111.33249,
+    O: 58.42008,
+    tpJd: 2446470.95,
+    periodDays: 27510.0
+  },
+  description:
+    'Most famous periodic comet, plunging on a steep 162° retrograde ellipse from beyond Neptune (35.1 AU) to inside Venus’s orbit (0.586 AU) — next perihelion in July 2061.'
+};
 
 export const MOONS = [
   {
@@ -603,6 +669,26 @@ export const MOONS = [
     surfaceGravityMs2: 0.779,
     escapeVelocityKmS: 1.455,
     description: 'Orbits Neptune backwards in an inclined retrograde path — strong evidence it is a captured Kuiper Belt dwarf planet with active nitrogen geysers.'
+  },
+  {
+    id: 'charon',
+    name: 'Charon',
+    parent: 'pluto',
+    classification: 'Binary Dwarf Companion',
+    radiusKm: 606.0,
+    explorerRadius: 0.28,
+    orbitKm: 19_591,
+    explorerOrbitRadius: 2.3,
+    periodDays: 6.387,
+    inclinationDeg: 0.08,
+    phase0Deg: 110,
+    texture: './textures/2k_moon.jpg',
+    tint: [0.76, 0.72, 0.70],
+    brdfMode: 1,
+    bumpScale: 0.02,
+    surfaceGravityMs2: 0.288,
+    escapeVelocityKmS: 0.59,
+    description: 'Half the diameter of Pluto — mutually tidally locked so both worlds forever show the exact same face to one another across their shared barycenter.'
   }
 ];
 

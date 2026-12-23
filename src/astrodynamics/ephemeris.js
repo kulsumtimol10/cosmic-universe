@@ -1,5 +1,6 @@
 import {
   AU_KM,
+  COMET_HALLEY,
   DEG_TO_RAD,
   J2000_JD,
   MU_SUN_KM3_S2,
@@ -210,6 +211,86 @@ export function samplePlanetOrbitPoints(planetId, jd, scaleMode = 'explorer', se
       (-sinW * sinO + cosW * cosO * cosI) * yOrb;
     const zEcl = sinW * sinI * xOrb + cosW * sinI * yOrb;
 
+    points.push(auVectorToScene(xEcl, zEcl, -yEcl, scaleMode));
+  }
+  return points;
+}
+
+/**
+ * Compute real heliocentric Keplerian state for Comet 1P/Halley at Julian Date `jd`.
+ */
+export function getCometHalleyState(jd) {
+  const { a, e, I: iDeg, omega: wDeg, O: oDeg, tpJd, periodDays } = COMET_HALLEY.elements;
+  const I = iDeg * DEG_TO_RAD;
+  const omega = wDeg * DEG_TO_RAD;
+  const O = oDeg * DEG_TO_RAD;
+
+  const M = ((jd - tpJd) / periodDays) * Math.PI * 2;
+  const E = solveKepler(M, e);
+
+  const xOrb = a * (Math.cos(E) - e);
+  const yOrb = a * Math.sqrt(Math.max(0, 1 - e * e)) * Math.sin(E);
+
+  const cosO = Math.cos(O);
+  const sinO = Math.sin(O);
+  const cosW = Math.cos(omega);
+  const sinW = Math.sin(omega);
+  const cosI = Math.cos(I);
+  const sinI = Math.sin(I);
+
+  const xEcl =
+    (cosW * cosO - sinW * sinO * cosI) * xOrb +
+    (-sinW * cosO - cosW * sinO * cosI) * yOrb;
+  const yEcl =
+    (cosW * sinO + sinW * cosO * cosI) * xOrb +
+    (-sinW * sinO + cosW * cosO * cosI) * yOrb;
+  const zEcl = sinW * sinI * xOrb + cosW * sinI * yOrb;
+
+  const rAU = Math.hypot(xEcl, yEcl, zEcl);
+  const speedKmS = Math.sqrt(Math.max(0, MU_SUN_KM3_S2 * (2 / (rAU * AU_KM) - 1 / (a * AU_KM))));
+
+  return {
+    id: 'halley',
+    xEcl,
+    yEcl,
+    zEcl,
+    xAU: xEcl,
+    yAU: zEcl,
+    zAU: -yEcl,
+    rAU,
+    aAU: a,
+    e,
+    inclinationDeg: iDeg,
+    speedKmS,
+    lightTimeMinutes: ((rAU * AU_KM) / 299_792.458) / 60
+  };
+}
+
+export function sampleCometHalleyOrbitPoints(scaleMode = 'explorer', segments = 320) {
+  const { a, e, I: iDeg, omega: wDeg, O: oDeg } = COMET_HALLEY.elements;
+  const I = iDeg * DEG_TO_RAD;
+  const omega = wDeg * DEG_TO_RAD;
+  const O = oDeg * DEG_TO_RAD;
+  const cosO = Math.cos(O);
+  const sinO = Math.sin(O);
+  const cosW = Math.cos(omega);
+  const sinW = Math.sin(omega);
+  const cosI = Math.cos(I);
+  const sinI = Math.sin(I);
+  const bFactor = Math.sqrt(Math.max(0, 1 - e * e));
+
+  const points = [];
+  for (let i = 0; i <= segments; i++) {
+    const E = (i / segments) * Math.PI * 2;
+    const xOrb = a * (Math.cos(E) - e);
+    const yOrb = a * bFactor * Math.sin(E);
+    const xEcl =
+      (cosW * cosO - sinW * sinO * cosI) * xOrb +
+      (-sinW * cosO - cosW * sinO * cosI) * yOrb;
+    const yEcl =
+      (cosW * sinO + sinW * cosO * cosI) * xOrb +
+      (-sinW * sinO + cosW * cosO * cosI) * yOrb;
+    const zEcl = sinW * sinI * xOrb + cosW * sinI * yOrb;
     points.push(auVectorToScene(xEcl, zEcl, -yEcl, scaleMode));
   }
   return points;

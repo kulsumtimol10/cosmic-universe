@@ -1,4 +1,4 @@
-import { MISSIONS, PLANETS, SUN_DATA } from '../astrodynamics/constants.js';
+import { COMET_HALLEY, MISSIONS, PLANETS, SUN_DATA } from '../astrodynamics/constants.js';
 import { formatUtcEpoch, julianDateToDate } from '../astrodynamics/ephemeris.js';
 import { TelemetryPane } from './telemetry.js';
 import { TransferPanel } from './transferPanel.js';
@@ -14,6 +14,34 @@ export const TIME_RATES = [
   { label: '1 yr/s', daysPerSec: 365.25 }
 ];
 
+export const CELESTIAL_EVENTS = [
+  {
+    id: 'earth-aurora',
+    title: 'ISS Polar Aurora Borealis Pass',
+    sub: 'Earth Night Hemisphere · Geomagnetic Oval'
+  },
+  {
+    id: 'halley-2061',
+    title: 'Comet 1P/Halley Perihelion (2061)',
+    sub: '2061-07-28 · 0.586 AU · Blazing Twin Tails'
+  },
+  {
+    id: 'saturn-backlit',
+    title: 'Saturn Cassini Backlit Rings',
+    sub: 'Forward-Scattered Ice Crystals · Solar Eclipse'
+  },
+  {
+    id: 'jupiter-eclipse',
+    title: 'Jupiter + Io Solar Eclipse Transit',
+    sub: 'Live Analytical Galilean Umbra Across Clouds'
+  },
+  {
+    id: 'mars-lambert-window',
+    title: 'Earth → Mars Optimal Lambert Window',
+    sub: 'Solve 3D Porkchop Plot & Live Ballistic Intercept'
+  }
+];
+
 export class MissionHud {
   constructor(callbacks) {
     this.cb = callbacks;
@@ -27,6 +55,8 @@ export class MissionHud {
     this.elDateInput = document.getElementById('epoch-date-input');
     this.elPlayBtn = document.getElementById('btn-play');
     this.elDrawerBtn = document.getElementById('btn-drawer');
+    this.elTourBtn = document.getElementById('btn-tour');
+    this.elTourToast = document.getElementById('tour-toast');
 
     this.telemetry = new TelemetryPane(document.getElementById('pane-telemetry'), {
       onFocus: (id) => this.cb.onFocus(id),
@@ -35,8 +65,8 @@ export class MissionHud {
 
     this.transferPanel = new TransferPanel(document.getElementById('pane-transfers'), {
       getJd: () => this.cb.getJd(),
-      onPreview: (o, t) => this.cb.onPreviewTransfer(o, t),
-      onLaunch: (o, t) => this.cb.onLaunchTransfer(o, t),
+      onPreviewLambert: (o, t, lJd, tof) => this.cb.onPreviewLambert(o, t, lJd, tof),
+      onLaunchLambert: (o, t, lJd, tof) => this.cb.onLaunchLambert(o, t, lJd, tof),
       onChase: () => this.cb.onChaseTransfer(),
       onClear: () => this.cb.onClearTransfer()
     });
@@ -54,7 +84,8 @@ export class MissionHud {
     const items = [
       { id: 'overview', name: 'Overview', color: '#4de8ff' },
       { id: SUN_DATA.id, name: 'Sun', color: SUN_DATA.colorHex },
-      ...PLANETS.map((p) => ({ id: p.id, name: p.name, color: p.colorHex }))
+      ...PLANETS.map((p) => ({ id: p.id, name: p.name, color: p.colorHex })),
+      { id: COMET_HALLEY.id, name: 'Halley', color: COMET_HALLEY.colorHex }
     ];
 
     this.elPlanetStrip.innerHTML = items
@@ -85,7 +116,7 @@ export class MissionHud {
       <div class="tel-header">
         <div class="tel-class">Active Deep-Space &amp; LEO Fleet</div>
         <div class="tel-name">Aerospace Missions</div>
-        <p class="tel-desc">Select any active spacecraft to fly directly to its real-time orbital regime and inspect live attitude alignment.</p>
+        <p class="tel-desc">Fly directly to active spacecraft or jump straight to curated astronomical spectacles.</p>
       </div>
       ${MISSIONS.map(
         (m) => `
@@ -98,12 +129,24 @@ export class MissionHud {
           <div class="mission-card-desc">${m.description}</div>
         </button>`
       ).join('')}
+
+      <div class="sub-section-title">Celestial Event Bookmarks</div>
+      <div class="event-grid">
+        ${CELESTIAL_EVENTS.map(
+          (ev) => `
+          <button class="event-btn" data-event="${ev.id}">
+            <div class="event-title">${ev.title}</div>
+            <div class="event-sub">${ev.sub}</div>
+          </button>`
+        ).join('')}
+      </div>
     `;
 
     pane.querySelectorAll('[data-mission]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.cb.onFocus(btn.dataset.mission);
-      });
+      btn.addEventListener('click', () => this.cb.onFocus(btn.dataset.mission));
+    });
+    pane.querySelectorAll('[data-event]').forEach((btn) => {
+      btn.addEventListener('click', () => this.cb.onTriggerEvent(btn.dataset.event));
     });
   }
 
@@ -128,6 +171,8 @@ export class MissionHud {
     togglePill('btn-orbits', () => this.cb.onToggleOrbits());
     togglePill('btn-labels', () => this.cb.onToggleLabels());
     togglePill('btn-missions', () => this.cb.onToggleMissions());
+    togglePill('btn-constellations', () => this.cb.onToggleConstellations());
+    togglePill('btn-tour', () => this.cb.onToggleTour());
     togglePill('btn-audio', () => this.cb.onToggleAudio());
 
     document.getElementById('btn-cinema').addEventListener('click', () => this.setCinemaMode(true));
@@ -155,7 +200,7 @@ export class MissionHud {
   }
 
   _bindKeyboard() {
-    const numberTargets = ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+    const numberTargets = ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
     window.addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       const k = e.key.toLowerCase();
@@ -170,12 +215,16 @@ export class MissionHud {
         document.getElementById('btn-labels').click();
       } else if (k === 'm') {
         document.getElementById('btn-missions').click();
+      } else if (k === 'c') {
+        document.getElementById('btn-constellations').click();
+      } else if (k === 'g') {
+        document.getElementById('btn-tour').click();
       } else if (k === 't') {
         this.setDrawerOpen(true);
         this.setActiveTab('transfers');
       } else if (k === '0') {
         this.cb.onOverview();
-      } else if (k >= '1' && k <= '8') {
+      } else if (k >= '1' && k <= '9') {
         this.cb.onFocus(numberTargets[Number(k)]);
       }
     });
@@ -197,6 +246,16 @@ export class MissionHud {
   setCinemaMode(enabled) {
     this.cinemaMode = enabled;
     document.body.classList.toggle('cinema-mode', enabled);
+  }
+
+  setTourUI(active, caption = '') {
+    this.elTourBtn.classList.toggle('active', active);
+    if (active && caption) {
+      this.elTourToast.textContent = caption;
+      this.elTourToast.classList.add('visible');
+    } else {
+      this.elTourToast.classList.remove('visible');
+    }
   }
 
   setScaleModeUI(mode) {

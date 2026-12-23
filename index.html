@@ -44,6 +44,8 @@
           <button class="icon-pill active" id="btn-orbits" title="Toggle Keplerian Orbits (O)">Orbits</button>
           <button class="icon-pill active" id="btn-labels" title="Toggle 3D Target Labels (L)">Labels</button>
           <button class="icon-pill active" id="btn-missions" title="Toggle Aerospace Missions (M)">Missions</button>
+          <button class="icon-pill" id="btn-constellations" title="Toggle Real IAU Constellations (C)">Stars</button>
+          <button class="icon-pill" id="btn-tour" title="Cinematic Aerospace Odyssey Tour (G)">Tour</button>
           <button class="icon-pill" id="btn-audio" title="Toggle Ambient Audio">Audio</button>
           <button class="icon-pill" id="btn-cinema" title="Cinema Mode (H)">Cinema</button>
           <button class="icon-pill accent" id="btn-drawer" title="Toggle Telemetry &amp; Transfer Drawer">Inspector</button>
@@ -86,7 +88,8 @@
       </footer>
     </div>
 
-    <!-- Subtle Cinema-Mode exit pill -->
+    <!-- Subtle Cinema-Mode exit pill & Odyssey Tour caption toast -->
+    <div id="tour-toast" class="tour-toast" aria-live="polite"></div>
     <button id="cinema-exit" class="cinema-exit">Show HUD (H)</button>
 
     <script type="module" src="/src/main.js"></script>

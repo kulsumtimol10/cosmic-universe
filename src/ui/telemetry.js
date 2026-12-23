@@ -1,8 +1,9 @@
-import { MISSIONS, MOONS, PLANETS, SUN_DATA } from '../astrodynamics/constants.js';
+import { COMET_HALLEY, MISSIONS, MOONS, PLANETS, SUN_DATA } from '../astrodynamics/constants.js';
 
 const ALL_BODIES = new Map([
   [SUN_DATA.id, { ...SUN_DATA, kind: 'star' }],
   ...PLANETS.map((p) => [p.id, { ...p, kind: 'planet' }]),
+  [COMET_HALLEY.id, { ...COMET_HALLEY, kind: 'comet' }],
   ...MOONS.map((m) => [m.id, { ...m, kind: 'moon' }]),
   ...MISSIONS.map((ms) => [ms.id, { ...ms, kind: 'spacecraft' }])
 ]);
@@ -46,6 +47,7 @@ export class TelemetryPane {
 
     const body = ALL_BODIES.get(id) || ALL_BODIES.get('earth');
     const isPlanet = body.kind === 'planet';
+    const isComet = body.kind === 'comet';
     const isSpacecraft = body.kind === 'spacecraft';
     const isMoon = body.kind === 'moon';
 
@@ -84,6 +86,15 @@ export class TelemetryPane {
         <div class="tel-cell"><div class="tel-label">Mean Radius</div><div class="tel-value">${body.radiusKm.toLocaleString()} km</div></div>
         <div class="tel-cell"><div class="tel-label">Orbital Period</div><div class="tel-value">${body.orbitalPeriodDays.toFixed(1)} d</div></div>
       `;
+    } else if (isComet) {
+      metricsHtml = `
+        <div class="tel-cell"><div class="tel-label">Sun Distance</div><div class="tel-value accent" data-live="rAU">—</div></div>
+        <div class="tel-cell"><div class="tel-label">Helio Velocity</div><div class="tel-value amber" data-live="speed">—</div></div>
+        <div class="tel-cell"><div class="tel-label">Eccentricity</div><div class="tel-value">${body.elements.e.toFixed(4)}</div></div>
+        <div class="tel-cell"><div class="tel-label">Inclination</div><div class="tel-value">${body.elements.I.toFixed(2)}° (R)</div></div>
+        <div class="tel-cell"><div class="tel-label">Orbital Period</div><div class="tel-value">75.3 yr</div></div>
+        <div class="tel-cell"><div class="tel-label">Next Perihelion</div><div class="tel-value accent">2061-07-28</div></div>
+      `;
     } else if (isMoon) {
       metricsHtml = `
         <div class="tel-cell"><div class="tel-label">Mean Radius</div><div class="tel-value">${body.radiusKm.toLocaleString()} km</div></div>
@@ -111,6 +122,13 @@ export class TelemetryPane {
          <div class="chip-list">${chips.join('')}</div>`
       : '';
 
+    const extraPresetBtn =
+      body.id === 'earth'
+        ? `<button class="preset-btn ${preset === 'aurora' ? 'active' : ''}" data-preset="aurora">Aurora Pass</button>`
+        : body.id === 'saturn'
+          ? `<button class="preset-btn ${preset === 'backlit' ? 'active' : ''}" data-preset="backlit">Backlit</button>`
+          : `<button class="preset-btn ${preset === 'overview' ? 'active' : ''}" data-preset="overview">Top View</button>`;
+
     this.container.innerHTML = `
       <div class="tel-header">
         <div class="tel-class">${body.classification || body.regime}</div>
@@ -120,7 +138,7 @@ export class TelemetryPane {
       <div class="camera-presets">
         <button class="preset-btn ${preset === 'terminator' ? 'active' : ''}" data-preset="terminator">Hero 3/4</button>
         <button class="preset-btn ${preset === 'daylight' ? 'active' : ''}" data-preset="daylight">Daylight</button>
-        <button class="preset-btn ${preset === 'overview' ? 'active' : ''}" data-preset="overview">Top View</button>
+        ${extraPresetBtn}
       </div>
       <div class="tel-grid">${metricsHtml}</div>
       ${chipsSection}
