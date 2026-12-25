@@ -48,6 +48,10 @@ export class CameraRig {
     if (focusId === 'sun' && preset === 'overview') {
       return new THREE.Vector3(145, 96, 192);
     }
+    if (focusId === 'sun' && preset === 'grandtour') {
+      // Wide outer Solar System framing showing Earth -> Jupiter -> Saturn -> Uranus -> Neptune!
+      return new THREE.Vector3(300, 345, 425);
+    }
     if (focusId === 'sun') {
       return new THREE.Vector3(r * 3.8, r * 1.45, r * 4.1);
     }
@@ -68,7 +72,7 @@ export class CameraRig {
     if (focusId === 'saturn') distMult = 4.65;
     else if (focusId === 'uranus') distMult = 4.1;
     else if (focusId === 'halley') distMult = 11.5;
-    else if (focusId === 'iss' || focusId === 'jwst' || focusId === 'parker' || focusId === 'voyager1' || focusId === 'transfer-probe') {
+    else if (focusId === 'iss' || focusId === 'hubble' || focusId === 'jwst' || focusId === 'parker' || focusId === 'voyager1' || focusId === 'transfer-probe') {
       distMult = 2.9;
     }
 

@@ -1,9 +1,13 @@
 # COSMOS — Photorealistic 3D Solar System & Astrodynamics Simulator
 
-> A real-time **Three.js & Custom GLSL** Solar System & Astrodynamics engine featuring **real NASA / JPL 2K planetary imagery**, **NASA JPL J2000 Keplerian ephemerides**, a **Universal-Variable 3D Lambert Solver with an Interactive Δv Porkchop Plot**, **physically based Rayleigh + Mie atmospheres & Polar Auroras**, **Comet 1P/Halley**, and **live aerospace missions**.
+> A real-time **Three.js & Custom GLSL** Solar System & Astrodynamics engine featuring **real NASA / JPL 2K planetary imagery**, **NASA JPL J2000 Keplerian ephemerides**, a **Universal-Variable 3D Lambert Solver with an Interactive Δv Porkchop Plot**, **Multi-Leg Gravity-Assist Slingshot Missions (Voyager 2 Grand Tour)**, **Earth LEO / GPS MEO / GEO Orbital Regimes**, **Polar Auroras**, and **Comet 1P/Halley**.
 
 ![Photorealistic Earth — NASA Blue Marble, Rayleigh Atmosphere, Cloud Shadows, Black Marble City Lights & ISS](./assets/preview-earth.png)
 
+<p align="center">
+  <img src="./assets/preview-grandtour.png" width="49%" alt="Voyager 2 Grand Tour (1977–1989) Multi-Leg Gravity Assist & Heliocentric Velocity vs Solar Escape Profile" />
+  <img src="./assets/preview-earth-sats.png" width="49%" alt="Earth LEO / MEO / GEO Orbital Regimes — ISS Ground Track, Hubble, 24-Sat GPS Constellation & Geostationary Belt" />
+</p>
 <p align="center">
   <img src="./assets/preview-overview.png" width="49%" alt="3D Lambert Solver, Interactive Δv Porkchop Plot & Live Earth-to-Mars Ballistic Intercept" />
   <img src="./assets/preview-saturn-backlit.png" width="49%" alt="Saturn Backlit Cassini Eclipse View with Titan" />
@@ -12,28 +16,23 @@
   <img src="./assets/preview-aurora.png" width="49%" alt="Earth Night Pass — Animated Emerald Aurora Borealis & Black Marble City Lights" />
   <img src="./assets/preview-halley.png" width="49%" alt="Comet 1P/Halley 2061 Perihelion — Coma, Anti-Solar Blue Ion Tail & Golden Dust Tail" />
 </p>
-<p align="center">
-  <img src="./assets/preview-jupiter.png" width="49%" alt="Jupiter — Oblate Cloud Bands & Live Io Solar Eclipse Shadow Transit" />
-  <img src="./assets/preview-mars.png" width="49%" alt="Mars — Real Valles Marineris Topography, Martian Twilight Haze & Phobos" />
-</p>
 
 ---
 
 ## Aerospace & Astrodynamics Highlights
 
+- **Multi-Leg Gravity-Assist Slingshot Engine (`src/astrodynamics/gravityAssist.js`)**:
+  - Chains real J2000 3D Lambert trajectories (elliptic + hyperbolic solar-escape legs!) to reproduce the iconic **Voyager 2 Grand Tour (1977–1989: Earth → Jupiter → Saturn → Uranus → Neptune)**, **Jupiter → Saturn Express (2036–2042)**, and **Venus → Mars Opposition Slingshot (2028)**.
+  - Computes real hyperbolic flyby turning angles ($\delta$), free gravity-assist velocity boosts ($\Delta v_{\text{assist}}$), and plots a live **Heliocentric Velocity vs. Solar Escape Velocity ($v_{\text{esc}}$)** staircase profile while synchronizing the entire Solar System clock in Keplerian lockstep.
 - **Universal-Variable 3D Lambert Solver & Interactive Porkchop Plot (`src/astrodynamics/lambert.js`)**:
-  - Solves full 3D ballistic Lambert boundary-value trajectories using Stumpff universal variables $C(z), S(z)$ across elliptic, parabolic, and hyperbolic regimes — verified to `< 1e-4 AU` 3D rendezvous precision via `npm test`.
-  - Renders a live interactive **Δv / $C_3$ Porkchop Contour Plot** (Launch Date vs. Time of Flight) in the Inspector drawer: click anywhere on the heatmap to re-solve the 3D trajectory live, compute launch energy $C_3$ ($\text{km}^2/\text{s}^2$), departure/arrival $v_\infty$, and hit **Launch Intercept** to watch the probe depart Earth and **physically intercept the moving target planet in exact J2000 Keplerian lockstep**!
-- **NASA JPL J2000 Keplerian Ephemeris (`1800–2050 AD`)**:
-  - Implements E. M. Standish’s NASA JPL Table 1 elements and Newton–Raphson Kepler solver for **all 8 planets + Pluto & Charon + 11 major moons + Comet 1P/Halley** (75.3-year retrograde `e = 0.967` orbit), plus a **3,500-body Main Asteroid Belt** and **1,800-body Kuiper Belt**.
-  - Switch live between **Explorer Scale** and **1:1 True Astronomical Scale** using `Float64` floating-origin rendering and logarithmic depth precision.
-- **Photorealistic Custom GLSL Shaders (`src/shaders/`)**:
-  - **Earth**: NASA Blue Marble continents, topographic normal-map relief, ocean-only GGX specular glint, drifting 3D cloud deck with projected surface shadows, Black Marble city lights veiled under clouds, **animated night-side Polar Auroras (Aurora Borealis & Australis)**, and lunar eclipse umbra/penumbra.
-  - **Physically Based Rayleigh + Mie Atmospheres**: 8-step single-scattering optical-depth raymarch in exact tilted planet-local ellipsoid coordinates (`uInvTiltMat` + `uPlanetShape`) for oblate planets like Saturn (26.73° tilt) and Jupiter (3.13° tilt).
-  - **Bidirectional Shadows & Comet Physics**: Real-time Cassini ring shadows on Saturn, planet shadow across forward-scattered backlit rings, live Galilean moon eclipse transits across Jupiter, and Comet Halley’s dynamic anti-solar plasma ion tail & curved dust tail.
-- **Real Sky, Active Missions & Odyssey Tour**:
-  - **8,777 real naked-eye stars** from the **Yale Bright Star Catalog (BSC5)** + toggleable **12 authentic IAU Constellations** (`C`) layered over the ESO Milky Way tilted to its true **60.2°** galactic-to-ecliptic inclination.
-  - **4 Iconic Spacecraft**: **ISS** (51.6° LEO), **JWST** (Sun–Earth L2 halo orbit), **Parker Solar Probe**, and **Voyager 1**, plus **Celestial Event Bookmarks** and a 1-click **Odyssey Tour (`G`)**.
+  - Solves full 3D ballistic boundary-value trajectories using Stumpff universal variables $C(z), S(z)$ across elliptic, parabolic, and hyperbolic regimes — verified to `< 1e-4 AU` 3D rendezvous precision via `npm test`.
+  - Renders a live interactive **Δv / $C_3$ Porkchop Contour Plot** (Launch Date vs. Time of Flight): click anywhere on the heatmap to re-solve the 3D trajectory live and **Launch Intercept** with Chase Cam.
+- **Earth Orbital Regimes & Active Spacecraft (`src/missions/`)**:
+  - Toggle **Earth Orbital Regimes (`S`)** to visualize the **ISS** (51.6° LEO with live nadir ground-track laser & radio visibility footprint), **Hubble Space Telescope** (28.5° LEO), **24-satellite GPS 6-plane MEO constellation** (20,200 km · 55°), and **Geostationary Belt (GEO · 35,786 km equatorial)** with satellites rotating locked to Earth’s sidereal spin.
+  - Deep-space fleet includes **JWST** (Sun–Earth L2 halo orbit with 18-segment gold mirror & 5-layer Kapton sunshield), **Parker Solar Probe** (`e = 0.84` coronal dive), and **Voyager 1**.
+- **Photorealistic Custom GLSL Worlds & Real Sky (`src/shaders/`)**:
+  - **Real NASA / JPL 2K Imagery** across all 8 planets + **Pluto & Charon** + **11 major moons** + **Comet 1P/Halley** (75.3-year retrograde `e = 0.967` orbit with dynamic anti-solar ion & dust tails) + **3,500-body Asteroid Belt** + **1,800-body Kuiper Belt**.
+  - Physically based **8-step Rayleigh + Mie atmospheres** in tilted planet-local ellipsoid coordinates, **Earth Polar Auroras**, ocean-only GGX sun glint, cloud shadows, bidirectional Cassini Saturn ring shadows, live Galilean moon solar eclipse transits on Jupiter, analytically occluded **Solar Optical Lens Flare**, **8,777 real Yale Bright Star Catalog (BSC5) stars**, and **12 authentic J2000 IAU Constellations (`C`)**.
 
 ---
 
@@ -45,7 +44,7 @@ Requires Node.js v20+:
 git clone https://github.com/kulsumtimol10/cosmic-universe.git
 cd cosmic-universe
 npm install
-npm test          # 8/8 astrodynamics unit tests (Kepler, JPL, Lambert, Porkchop)
+npm test          # 11/11 astrodynamics unit tests (Kepler, JPL, Lambert, Porkchop, Voyager 2 Grand Tour, GEO)
 npm run dev       # Local dev server at http://127.0.0.1:4173
 ```
 
@@ -58,12 +57,12 @@ npm run dev       # Local dev server at http://127.0.0.1:4173
 | Orbit / Zoom | Left-drag / Mouse wheel or trackpad pinch |
 | Select body or spacecraft | Click any planet, moon, comet, spacecraft, reticle, or bottom pill |
 | Play / Pause Time Machine | `Space` |
-| Toggle Orbits / Labels / Missions / Constellations | `O` / `L` / `M` / `C` |
+| Toggle Orbits / Labels / Missions / Earth Sats / Constellations | `O` / `L` / `M` / `S` / `C` |
 | Open 3D Lambert Porkchop Planner | `T` |
 | Guided Aerospace Odyssey Tour | `G` |
 | Cinema Mode (Hide HUD) | `H` |
 | Quick-Jump | `0` Overview · `1`–`9` Mercury → Pluto |
-| Shareable URLs | `?view=earth&preset=aurora`, `?view=saturn&preset=backlit`, `?view=halley&date=2061-07-28`, `?view=overview&lambert=earth-mars&drawer=1`, `&constellations=1`, `&scale=true`, `&hud=0` |
+| Shareable URLs | `?view=overview&slingshot=voyager2-grand-tour&drawer=1`, `?view=earth&sats=1`, `?view=earth&preset=aurora`, `?view=saturn&preset=backlit`, `?view=halley&date=2061-07-28`, `?view=overview&lambert=earth-mars&drawer=1`, `&scale=true`, `&hud=0` |
 
 ---
 

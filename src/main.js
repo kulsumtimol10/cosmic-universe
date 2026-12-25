@@ -3,9 +3,11 @@ import { dateToJulianDate } from './astrodynamics/ephemeris.js';
 import { CosmosRenderer } from './engine/renderer.js';
 import { StarSky } from './engine/starSky.js';
 import { ConstellationOverlay } from './engine/constellations.js';
+import { SolarLensFlare } from './engine/lensFlare.js';
 import { SolarSystem } from './engine/solarSystem.js';
 import { CameraRig } from './engine/cameraRig.js';
 import { MissionManager } from './missions/missionManager.js';
+import { EarthSatellitesLayer } from './missions/earthSatellites.js';
 import { LabelOverlay } from './ui/labels.js';
 import { MissionHud, TIME_RATES } from './ui/hud.js';
 import { SpaceSynth } from './audio/spaceSynth.js';
@@ -28,6 +30,8 @@ const initialScale = params.get('scale') === 'true' ? 'true' : 'explorer';
 const initialHudHidden = params.get('hud') === '0';
 const initialDrawerOpen = params.get('drawer') === '1';
 const initialConstellations = params.get('constellations') === '1';
+const initialSats = params.get('sats') === '1';
+const initialSlingshot = params.get('slingshot') || '';
 const initialLambert = params.get('lambert') || params.get('transfer') || '';
 
 // Asset loading manager driving the telemetry boot bar
@@ -56,8 +60,10 @@ const textureLoader = new THREE.TextureLoader(loadingManager);
 const engine = new CosmosRenderer(canvas);
 const starSky = new StarSky(engine.scene, textureLoader);
 const constellations = new ConstellationOverlay(engine.scene);
+const lensFlare = new SolarLensFlare();
 const solarSystem = new SolarSystem(engine.scene, textureLoader, engine.getMaxAnisotropy());
 const missionManager = new MissionManager(engine.scene);
+const earthSats = new EarthSatellitesLayer(engine.scene);
 const cameraRig = new CameraRig(engine.camera, canvas);
 const synth = new SpaceSynth();
 
@@ -127,20 +133,41 @@ function focusOnBody(id, preset = 'terminator', openInspector = false, fromTour 
   synth.playWarpChime();
 }
 
-function goToOverview() {
+function goToOverview(preset = 'overview') {
   stopTour();
   focusId = 'sun';
   isOverview = true;
   solarSystem.setSelectedId('sun');
   const pos = solarSystem.getHeliocentricPos('sun');
-  cameraRig.focusOn('sun', pos, 'overview', 1.45);
-  hud.setActiveFocus('sun', 'overview', true);
+  cameraRig.focusOn('sun', pos, preset, 1.45);
+  hud.setActiveFocus('sun', preset, true);
   synth.playWarpChime();
 }
 
 function triggerCelestialEvent(eventId) {
   stopTour();
-  if (eventId === 'earth-aurora') {
+  if (eventId === 'voyager2-grand-tour') {
+    const mission = missionManager.launchGravityAssist('voyager2-grand-tour', scaleMode);
+    simJd = mission.startJd;
+    paused = false;
+    if (!showMissions) {
+      showMissions = true;
+      missionManager.setVisible(true);
+      document.getElementById('btn-missions').classList.add('active');
+    }
+    hud.slingshotPanel.selectMission('voyager2-grand-tour', false);
+    goToOverview('grandtour');
+    hud.setDrawerOpen(true);
+    hud.setActiveTab('slingshots');
+  } else if (eventId === 'earth-sat-regimes') {
+    missionManager.clearTransfer();
+    earthSats.setEnabled(true);
+    document.getElementById('btn-sats').classList.add('active');
+    focusOnBody('earth', 'terminator', true);
+    // Pull back slightly to showcase LEO + GPS MEO + GEO ring clearly
+    const earthPos = solarSystem.getHeliocentricPos('earth');
+    cameraRig.focusOn('earth', { ...earthPos, radius: earthPos.radius * 1.9 }, 'terminator', 1.25);
+  } else if (eventId === 'earth-aurora') {
     missionManager.clearTransfer();
     simJd = dateToJulianDate(new Date());
     solarSystem.computeHeliocentricPositions(simJd);
@@ -205,6 +232,41 @@ const hud = new MissionHud({
     showMissions = !showMissions;
     missionManager.setVisible(showMissions);
     return showMissions;
+  },
+  onToggleSats: () => {
+    const next = !earthSats.enabled;
+    earthSats.setEnabled(next);
+    if (next && focusId !== 'earth' && focusId !== 'iss' && focusId !== 'hubble') {
+      focusOnBody('earth', 'terminator', false);
+    }
+    return next;
+  },
+  onPreviewSlingshot: (sid) => {
+    stopTour();
+    const m = missionManager.planGravityAssist(sid, scaleMode);
+    simJd = m.startJd;
+    if (!showMissions) {
+      showMissions = true;
+      missionManager.setVisible(true);
+      document.getElementById('btn-missions').classList.add('active');
+    }
+    goToOverview(sid === 'voyager2-grand-tour' ? 'grandtour' : 'overview');
+    hud.setDrawerOpen(true);
+    hud.setActiveTab('slingshots');
+  },
+  onLaunchSlingshot: (sid) => {
+    stopTour();
+    const m = missionManager.launchGravityAssist(sid, scaleMode);
+    simJd = m.startJd;
+    paused = false;
+    if (!showMissions) {
+      showMissions = true;
+      missionManager.setVisible(true);
+      document.getElementById('btn-missions').classList.add('active');
+    }
+    goToOverview(sid === 'voyager2-grand-tour' ? 'grandtour' : 'overview');
+    hud.setDrawerOpen(true);
+    hud.setActiveTab('slingshots');
   },
   onToggleConstellations: () => {
     const next = !constellations.visible;
@@ -324,11 +386,26 @@ if (initialConstellations) {
   constellations.setVisible(true);
   document.getElementById('btn-constellations').classList.add('active');
 }
+if (initialSats) {
+  earthSats.setEnabled(true);
+  document.getElementById('btn-sats').classList.add('active');
+}
 
 solarSystem.computeHeliocentricPositions(simJd);
 missionManager.computeHeliocentricPositions(simJd, scaleMode, solarSystem, 0);
 
-if (initialLambert.includes('-')) {
+if (initialSlingshot) {
+  try {
+    hud.slingshotPanel.selectMission(initialSlingshot, false);
+    missionManager.launchGravityAssist(initialSlingshot, scaleMode);
+    missionManager.transferProgress = 0.52;
+    simJd = missionManager.getSynchronizedInterceptJd();
+    solarSystem.computeHeliocentricPositions(simJd);
+    missionManager.computeHeliocentricPositions(simJd, scaleMode, solarSystem, 0);
+  } catch {
+    // ignore invalid query
+  }
+} else if (initialLambert.includes('-')) {
   const [orig, tgt] = initialLambert.split('-');
   try {
     hud.transferPanel.setPair(orig, tgt, false);
@@ -345,15 +422,29 @@ if (initialLambert.includes('-')) {
   }
 }
 
-const initPreset = initialPreset || (isOverview ? 'overview' : 'terminator');
+const initPreset =
+  initialPreset ||
+  (initialSlingshot === 'voyager2-grand-tour' && isOverview
+    ? 'grandtour'
+    : isOverview
+      ? 'overview'
+      : 'terminator');
 solarSystem.setSelectedId(focusId);
-cameraRig.snapTo(focusId, getFocusHelioPos(focusId), initPreset);
+const initTargetPos = getFocusHelioPos(focusId);
+cameraRig.snapTo(
+  focusId,
+  initialSats && focusId === 'earth'
+    ? { ...initTargetPos, radius: initTargetPos.radius * 1.9 }
+    : initTargetPos,
+  initPreset
+);
 hud.setActiveFocus(focusId, initPreset, isOverview);
 hud.updateTimeControls(simJd, paused, rateIndex);
 
 if (initialDrawerOpen) {
   hud.setDrawerOpen(true);
-  if (initialLambert) hud.setActiveTab('transfers');
+  if (initialSlingshot) hud.setActiveTab('slingshots');
+  else if (initialLambert) hud.setActiveTab('transfers');
 }
 if (initialHudHidden) {
   hud.setCinemaMode(true);
@@ -401,8 +492,18 @@ function animate(now) {
   const sunWorldPos = solarSystem.applyFloatingOrigin(origin, simJd, elapsedSec);
   solarSystem.updateOrbitFade(engine.camera.position, focusId, hud.cinemaMode);
   missionManager.applyFloatingOrigin(origin, sunWorldPos, elapsedSec, focusId, hud.cinemaMode);
+  earthSats.update(
+    solarSystem.getHeliocentricPos('earth'),
+    missionManager.getHeliocentricPos('iss'),
+    origin,
+    simJd,
+    scaleMode,
+    focusId,
+    hud.cinemaMode
+  );
   starSky.update(engine.camera, sunWorldPos);
   constellations.update(engine.camera);
+  lensFlare.update(engine.camera, sunWorldPos, targetHelio.radius, focusId, dt);
 
   // 4. HDR Render + selective UnrealBloom + ACES Filmic tone mapping
   engine.render();

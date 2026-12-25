@@ -2,6 +2,7 @@ import { COMET_HALLEY, MISSIONS, PLANETS, SUN_DATA } from '../astrodynamics/cons
 import { formatUtcEpoch, julianDateToDate } from '../astrodynamics/ephemeris.js';
 import { TelemetryPane } from './telemetry.js';
 import { TransferPanel } from './transferPanel.js';
+import { SlingshotPanel } from './slingshotPanel.js';
 
 export const TIME_RATES = [
   { label: '1× LIVE', daysPerSec: 1 / 86400 },
@@ -15,6 +16,16 @@ export const TIME_RATES = [
 ];
 
 export const CELESTIAL_EVENTS = [
+  {
+    id: 'voyager2-grand-tour',
+    title: 'Voyager 2 Grand Tour (1977–1989)',
+    sub: 'Earth → Jupiter → Saturn → Uranus → Neptune Slingshot'
+  },
+  {
+    id: 'earth-sat-regimes',
+    title: 'Earth LEO / MEO (GPS) / GEO Belt',
+    sub: 'ISS Ground Track · Hubble · 24 GPS Sats · Geostationary Ring'
+  },
   {
     id: 'earth-aurora',
     title: 'ISS Polar Aurora Borealis Pass',
@@ -67,6 +78,13 @@ export class MissionHud {
       getJd: () => this.cb.getJd(),
       onPreviewLambert: (o, t, lJd, tof) => this.cb.onPreviewLambert(o, t, lJd, tof),
       onLaunchLambert: (o, t, lJd, tof) => this.cb.onLaunchLambert(o, t, lJd, tof),
+      onChase: () => this.cb.onChaseTransfer(),
+      onClear: () => this.cb.onClearTransfer()
+    });
+
+    this.slingshotPanel = new SlingshotPanel(document.getElementById('pane-slingshots'), {
+      onPreview: (sid) => this.cb.onPreviewSlingshot(sid),
+      onLaunch: (sid) => this.cb.onLaunchSlingshot(sid),
       onChase: () => this.cb.onChaseTransfer(),
       onClear: () => this.cb.onClearTransfer()
     });
@@ -171,6 +189,7 @@ export class MissionHud {
     togglePill('btn-orbits', () => this.cb.onToggleOrbits());
     togglePill('btn-labels', () => this.cb.onToggleLabels());
     togglePill('btn-missions', () => this.cb.onToggleMissions());
+    togglePill('btn-sats', () => this.cb.onToggleSats());
     togglePill('btn-constellations', () => this.cb.onToggleConstellations());
     togglePill('btn-tour', () => this.cb.onToggleTour());
     togglePill('btn-audio', () => this.cb.onToggleAudio());
@@ -215,6 +234,8 @@ export class MissionHud {
         document.getElementById('btn-labels').click();
       } else if (k === 'm') {
         document.getElementById('btn-missions').click();
+      } else if (k === 's') {
+        document.getElementById('btn-sats').click();
       } else if (k === 'c') {
         document.getElementById('btn-constellations').click();
       } else if (k === 'g') {
@@ -285,6 +306,12 @@ export class MissionHud {
 
   updateLiveReadouts(solarSystem, missionManager) {
     this.telemetry.updateLive(solarSystem, missionManager);
-    this.transferPanel.updateFlight(missionManager.transferTelemetry);
+    if (missionManager.transferPlan?.mode === 'gravity-assist') {
+      this.slingshotPanel.updateFlight(missionManager.transferTelemetry, missionManager.transferPlan);
+      this.transferPanel.updateFlight(null);
+    } else {
+      this.transferPanel.updateFlight(missionManager.transferTelemetry);
+      this.slingshotPanel.updateFlight(null, null);
+    }
   }
 }

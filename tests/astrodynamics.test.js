@@ -16,7 +16,12 @@ import {
   stumpffC,
   stumpffS
 } from '../src/astrodynamics/lambert.js';
-import { J2000_JD } from '../src/astrodynamics/constants.js';
+import {
+  GRAVITY_ASSIST_PRESETS,
+  sampleGravityAssistPoint,
+  solveGravityAssistMission
+} from '../src/astrodynamics/gravityAssist.js';
+import { J2000_JD, MU_EARTH_KM3_S2 } from '../src/astrodynamics/constants.js';
 
 test('dateToJulianDate matches exact J2000.0 epoch and round-trips cleanly', () => {
   const j2000Date = new Date('2000-01-01T12:00:00.000Z');
@@ -133,4 +138,42 @@ test('computePorkchopGrid locates real low-energy Earth -> Mars optimal launch w
     grid.best.c3Km2S2 > 7 && grid.best.c3Km2S2 < 24,
     `Expected realistic Earth->Mars optimal C3 ~9-20 km²/s², got ${grid.best.c3Km2S2}`
   );
+});
+
+test('solveGravityAssistMission reproduces Voyager 2 1977–1989 Grand Tour 4-planet slingshot past Solar escape velocity', () => {
+  const voyager2Preset = GRAVITY_ASSIST_PRESETS.find((p) => p.id === 'voyager2-grand-tour');
+  const mission = solveGravityAssistMission(voyager2Preset);
+
+  assert.equal(mission.legs.length, 4);
+  assert.equal(mission.flybys.length, 3);
+  assert.ok(mission.totalAssistKickKmS > 12, `Total assist kick = ${mission.totalAssistKickKmS}`);
+
+  const jupFlyby = mission.flybys[0];
+  assert.equal(jupFlyby.planetId, 'jupiter');
+  assert.ok(jupFlyby.turningAngleDeg > 25 && jupFlyby.turningAngleDeg < 110, `Jup delta=${jupFlyby.turningAngleDeg}`);
+  assert.ok(jupFlyby.helioSpeedGainKmS > 5, `Jup helio gain=${jupFlyby.helioSpeedGainKmS}`);
+
+  const arrivalSample = sampleGravityAssistPoint(mission, 0.99, 'true');
+  assert.ok(
+    arrivalSample.aboveEscape,
+    `Expected Voyager 2 above solar escape (${arrivalSample.speedKmS} vs ${arrivalSample.vEscKmS})`
+  );
+});
+
+test('All curated multi-leg gravity-assist presets converge with valid flyby mechanics', () => {
+  for (const preset of GRAVITY_ASSIST_PRESETS) {
+    const mission = solveGravityAssistMission(preset);
+    assert.ok(mission.legs.length >= 2);
+    assert.ok(mission.profile.length > 30);
+    for (const fb of mission.flybys) {
+      assert.ok(Number.isFinite(fb.turningAngleDeg) && fb.turningAngleDeg > 1);
+      assert.ok(Number.isFinite(fb.assistKickKmS) && fb.assistKickKmS > 0.5);
+    }
+  }
+});
+
+test('Geostationary Earth Orbit (GEO) Keplerian radius matches canonical 42,164 km', () => {
+  const siderealDaySec = 86_164.0905;
+  const rGeoKm = Math.cbrt((MU_EARTH_KM3_S2 * siderealDaySec * siderealDaySec) / (4 * Math.PI * Math.PI));
+  assert.ok(Math.abs(rGeoKm - 42_164.17) < 2.0, `Expected GEO radius ~42,164 km, got ${rGeoKm}`);
 });

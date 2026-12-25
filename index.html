@@ -44,6 +44,7 @@
           <button class="icon-pill active" id="btn-orbits" title="Toggle Keplerian Orbits (O)">Orbits</button>
           <button class="icon-pill active" id="btn-labels" title="Toggle 3D Target Labels (L)">Labels</button>
           <button class="icon-pill active" id="btn-missions" title="Toggle Aerospace Missions (M)">Missions</button>
+          <button class="icon-pill" id="btn-sats" title="Toggle Earth GPS MEO, GEO Belt &amp; ISS Ground Track (S)">Sats</button>
           <button class="icon-pill" id="btn-constellations" title="Toggle Real IAU Constellations (C)">Stars</button>
           <button class="icon-pill" id="btn-tour" title="Cinematic Aerospace Odyssey Tour (G)">Tour</button>
           <button class="icon-pill" id="btn-audio" title="Toggle Ambient Audio">Audio</button>
@@ -57,7 +58,8 @@
         <div class="drawer-tabs">
           <button class="tab-btn active" data-tab="telemetry">Telemetry</button>
           <button class="tab-btn" data-tab="missions">Missions</button>
-          <button class="tab-btn" data-tab="transfers">Transfers</button>
+          <button class="tab-btn" data-tab="transfers">Porkchop</button>
+          <button class="tab-btn" data-tab="slingshots">Slingshots</button>
           <button class="drawer-close" id="btn-drawer-close" title="Collapse Panel">×</button>
         </div>
 
@@ -68,8 +70,11 @@
           <!-- Spacecraft Missions Tab -->
           <section class="tab-pane" id="pane-missions"></section>
 
-          <!-- Hohmann Transfer Planner Tab -->
+          <!-- Hohmann & 3D Lambert Porkchop Planner Tab -->
           <section class="tab-pane" id="pane-transfers"></section>
+
+          <!-- Multi-Leg Gravity Assist Slingshots Tab -->
+          <section class="tab-pane" id="pane-slingshots"></section>
         </div>
       </aside>
 

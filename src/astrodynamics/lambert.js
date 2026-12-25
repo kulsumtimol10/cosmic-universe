@@ -112,31 +112,50 @@ export function solveLambert(r1Vec, r2Vec, tofDays, prograde = true) {
     return { valid: true, y, C, S, chi, t };
   };
 
-  // Bracket z in (-4π², +4π²) where y(z) > 0 and t(z) crosses tofDays (monotonically increasing!)
-  let zLow = -4 * Math.PI * Math.PI;
-  let zHigh = 4 * Math.PI * Math.PI - 1e-3;
+  // z = 0 (parabolic transfer) ALWAYS has y(0) > 0, and t(z) is strictly monotonically
+  // increasing across the entire valid domain (y > 0) for elliptic (z > 0) & hyperbolic (z < 0)!
+  const atZero = evalTof(0);
+  if (!atZero.valid) return null;
 
-  // Raise zLow until y(zLow) > 0
-  let step = 0.5;
-  while (!evalTof(zLow).valid && zLow < zHigh) {
-    zLow += step;
-    step *= 1.08;
+  let zLow, zHigh;
+  if (atZero.t <= tofDays) {
+    // Elliptic transfer: z in [0, 4π²)
+    zLow = 0;
+    zHigh = 4 * Math.PI * Math.PI - 1e-4;
+    // Ensure zHigh stays valid (for A < 0, y stays > 0 up to 4π²; for A > 0 check)
+    let shrink = 0;
+    while (!evalTof(zHigh).valid && shrink < 30) {
+      zHigh = 0.5 * (zLow + zHigh);
+      shrink++;
+    }
+  } else {
+    // Hyperbolic transfer (e.g. Voyager 2 after Jupiter slingshot!): z < 0
+    zHigh = 0;
+    zLow = -0.5;
+    for (let k = 0; k < 32; k++) {
+      const ev = evalTof(zLow);
+      if (!ev.valid) {
+        // Crossed y(z)=0 boundary (where t -> 0+); bisect valid lower edge once
+        let a = zLow;
+        let b = zHigh;
+        for (let m = 0; m < 24; m++) {
+          const mid = 0.5 * (a + b);
+          if (evalTof(mid).valid) b = mid;
+          else a = mid;
+        }
+        zLow = b;
+        break;
+      }
+      if (ev.t <= tofDays) break;
+      zHigh = zLow;
+      zLow *= 2.0;
+    }
   }
-  if (!evalTof(zLow).valid) return null;
 
-  // Expand zLow downward if t(zLow) > tofDays (hyperbolic fast transfers)
-  let guard = 0;
-  while (evalTof(zLow).t > tofDays && guard < 24) {
-    const nextLow = zLow - Math.pow(2, guard) * 2.0;
-    if (!evalTof(nextLow).valid) break;
-    zLow = nextLow;
-    guard++;
-  }
-
-  // Robust bisection + secant refinement (guaranteed convergence across entire Porkchop domain)
+  // Robust bisection refinement (guaranteed convergence across elliptic, parabolic & hyperbolic domains)
   let z = 0;
   let res = null;
-  for (let iter = 0; iter < 64; iter++) {
+  for (let iter = 0; iter < 68; iter++) {
     z = 0.5 * (zLow + zHigh);
     res = evalTof(z);
     if (!res.valid) {

@@ -369,11 +369,12 @@ body.cinema-mode .cinema-exit {
 .tab-btn {
   flex: 1;
   height: 28px;
+  padding: 0 4px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -804,6 +805,154 @@ body.cinema-mode .cinema-exit {
 .tour-toast.visible {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+/* Multi-Leg Gravity Assist Slingshot Panel */
+.slingshot-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.slingshot-opt {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(12, 20, 36, 0.72);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.slingshot-opt:hover {
+  border-color: var(--border-bright);
+}
+
+.slingshot-opt.active {
+  border-color: var(--accent-cyan);
+  background: rgba(20, 44, 78, 0.72);
+}
+
+.slingshot-opt-name {
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.slingshot-opt-tag {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+#slingshot-chart {
+  display: block;
+  width: 100%;
+  height: 116px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 184, 255, 0.18);
+}
+
+.flyby-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.flyby-row {
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(14, 22, 38, 0.68);
+  border: 1px solid rgba(148, 184, 255, 0.12);
+}
+
+.flyby-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 3px;
+}
+
+.flyby-planet {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.flyby-date {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.flyby-metrics {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.flyby-metrics b.amber {
+  color: var(--accent-amber);
+}
+
+.flyby-metrics b.accent {
+  color: var(--accent-cyan);
+}
+
+/* Physically Occluded Solar Cinema Lens Flare */
+.lens-flare-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  mix-blend-mode: screen;
+}
+
+.flare-anamorphic {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: min(56vw, 680px);
+  height: 22px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 240, 200, 0.36) 0%,
+    rgba(120, 195, 255, 0.16) 38%,
+    rgba(60, 130, 255, 0) 76%
+  );
+  filter: blur(3px);
+}
+
+.flare-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+}
+
+.flare-ghost.g1 {
+  width: 72px;
+  height: 72px;
+  background: radial-gradient(circle, rgba(255, 210, 145, 0.0) 45%, rgba(255, 198, 128, 0.14) 72%, rgba(90, 175, 255, 0.0) 100%);
+}
+
+.flare-ghost.g2 {
+  width: 44px;
+  height: 44px;
+  background: radial-gradient(circle, rgba(110, 210, 255, 0.16) 0%, rgba(80, 175, 255, 0.0) 75%);
+}
+
+.flare-ghost.g3 {
+  width: 112px;
+  height: 112px;
+  background: radial-gradient(circle, rgba(255, 170, 90, 0.0) 58%, rgba(130, 195, 255, 0.1) 82%, rgba(255, 150, 80, 0.0) 100%);
 }
 
 /* Bottom Floating Dock */

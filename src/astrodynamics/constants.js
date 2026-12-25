@@ -706,6 +706,18 @@ export const MISSIONS = [
       'Humanity’s continuously inhabited orbital laboratory, completing 15.5 orbits around Earth every 24 hours at 7.66 km/s.'
   },
   {
+    id: 'hubble',
+    name: 'Hubble',
+    fullName: 'Hubble Space Telescope',
+    agency: 'NASA / ESA',
+    regime: 'Low Earth Orbit (535 km · 28.5°)',
+    orbitalVelocityKmS: 7.59,
+    parent: 'earth',
+    launchYear: 1990,
+    description:
+      '2.4-meter optical space observatory orbiting above Earth’s atmosphere for over 35 years, having captured more than 1.6 million deep-field observations.'
+  },
+  {
     id: 'jwst',
     name: 'JWST',
     fullName: 'James Webb Space Telescope',

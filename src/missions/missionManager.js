@@ -12,6 +12,13 @@ import {
   sampleLambertPoint
 } from '../astrodynamics/lambert.js';
 import {
+  GRAVITY_ASSIST_PRESETS,
+  sampleGravityAssistArcs,
+  sampleGravityAssistPoint,
+  solveGravityAssistMission
+} from '../astrodynamics/gravityAssist.js';
+import {
+  buildHubbleModel,
   buildISSModel,
   buildJWSTModel,
   buildParkerModel,
@@ -82,6 +89,7 @@ export class MissionManager {
   _buildSpacecraft() {
     const byId = new Map(MISSIONS.map((m) => [m.id, m]));
     this._registerSpacecraft('iss', byId.get('iss'), buildISSModel(), 0x4de8ff);
+    this._registerSpacecraft('hubble', byId.get('hubble'), buildHubbleModel(), 0x6ea8ff);
     this._registerSpacecraft('jwst', byId.get('jwst'), buildJWSTModel(), 0xffcb57);
     this._registerSpacecraft('parker', byId.get('parker'), buildParkerModel(), 0xff7640);
     this._registerSpacecraft('voyager1', byId.get('voyager1'), buildVoyagerModel(), 0xb794ff);
@@ -113,6 +121,22 @@ export class MissionManager {
       );
       this.orbitGroup.add(line);
       this.spacecraft.get('iss').orbitLine = line;
+    }
+
+    // 1b. Hubble Space Telescope 28.5° LEO circle (positioned on Earth each frame)
+    {
+      const pts = [];
+      const inc = 28.47 * DEG_TO_RAD;
+      for (let i = 0; i <= 128; i++) {
+        const a = (i / 128) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a) * Math.sin(inc), -Math.sin(a) * Math.cos(inc)));
+      }
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: 0x6ea8ff, transparent: true, opacity: 0.42 })
+      );
+      this.orbitGroup.add(line);
+      this.spacecraft.get('hubble').orbitLine = line;
     }
 
     // 2. Parker Solar Probe high-eccentricity heliocentric dive orbit (a = 0.39 AU, e = 0.84)
@@ -195,6 +219,12 @@ export class MissionManager {
     this.transferMarkers.add(depDot, arrDot);
     this.transferMarkers.userData = { depDot, arrDot };
     this.orbitGroup.add(this.transferMarkers);
+
+    // Multi-leg gravity-assist trajectory container
+    this.slingshotGroup = new THREE.Group();
+    this.slingshotGroup.name = 'GravityAssistArcs';
+    this.slingshotGroup.visible = false;
+    this.orbitGroup.add(this.slingshotGroup);
   }
 
   setVisible(visible) {
@@ -230,8 +260,73 @@ export class MissionManager {
     return plan;
   }
 
+  planGravityAssist(presetId, scaleMode) {
+    const preset =
+      GRAVITY_ASSIST_PRESETS.find((p) => p.id === presetId) || GRAVITY_ASSIST_PRESETS[0];
+    const mission = solveGravityAssistMission(preset);
+    this.transferPlan = mission;
+    this.transferActive = false;
+    this.transferProbe.visible = false;
+    this._refreshTransferGeometry(scaleMode);
+    return mission;
+  }
+
+  launchGravityAssist(presetId, scaleMode) {
+    const mission = this.planGravityAssist(presetId, scaleMode);
+    this.transferActive = true;
+    this.transferProgress = 0;
+    this.transferSpeed = 0.032; // ~31 seconds for full multi-decade Grand Tour playback
+    this.transferProbe.visible = true;
+    return mission;
+  }
+
+  _clearSlingshotVisuals() {
+    while (this.slingshotGroup.children.length > 0) {
+      const ch = this.slingshotGroup.children.pop();
+      if (ch.geometry) ch.geometry.dispose();
+      if (ch.material) ch.material.dispose();
+    }
+    this.slingshotGroup.visible = false;
+  }
+
   _refreshTransferGeometry(scaleMode) {
     if (!this.transferPlan) return;
+    this._clearSlingshotVisuals();
+
+    if (this.transferPlan.mode === 'gravity-assist') {
+      this.transferLine.visible = false;
+      this.transferMarkers.visible = false;
+
+      const arcs = sampleGravityAssistArcs(this.transferPlan, scaleMode, 110);
+      const markerScale = scaleMode === 'true' ? 220 : 1.35;
+
+      for (const arc of arcs) {
+        const vecs = arc.points.map((p) => new THREE.Vector3(p.x, p.y, p.z));
+        const geom = new THREE.BufferGeometry().setFromPoints(vecs);
+        const mat = new THREE.LineBasicMaterial({
+          color: arc.color,
+          transparent: true,
+          opacity: 0.94
+        });
+        const line = new THREE.Line(geom, mat);
+        line.frustumCulled = false;
+        this.slingshotGroup.add(line);
+
+        // Luminous waypoint encounter sphere at leg start & end
+        const nodePt = arc.points[arc.points.length - 1];
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 14, 14),
+          new THREE.MeshBasicMaterial({ color: arc.color })
+        );
+        dot.position.set(nodePt.x, nodePt.y, nodePt.z);
+        dot.scale.setScalar(markerScale);
+        this.slingshotGroup.add(dot);
+      }
+
+      this.slingshotGroup.visible = true;
+      return;
+    }
+
     const isLambert = this.transferPlan.mode === 'lambert';
     const pts = isLambert
       ? sampleLambertArc(this.transferPlan, scaleMode, 160)
@@ -275,6 +370,7 @@ export class MissionManager {
     const plan = this.planTransfer(originId, targetId, jd, scaleMode);
     this.transferActive = true;
     this.transferProgress = 0;
+    this.transferSpeed = 0.045;
     this.transferProbe.visible = true;
     return plan;
   }
@@ -284,19 +380,24 @@ export class MissionManager {
     if (!plan) return null;
     this.transferActive = true;
     this.transferProgress = 0;
+    this.transferSpeed = 0.045;
     this.transferProbe.visible = true;
     return plan;
   }
 
   /**
-   * When a real 3D Lambert intercept is active in flight, returns the synchronized
-   * Julian Date so planets move in exact Keplerian lockstep with the probe!
+   * When a real 3D Lambert intercept or multi-leg gravity-assist mission is active,
+   * returns the synchronized Julian Date so planets move in exact Keplerian lockstep!
    */
   getSynchronizedInterceptJd() {
-    if (!this.transferActive || !this.transferPlan || this.transferPlan.mode !== 'lambert') {
-      return null;
+    if (!this.transferActive || !this.transferPlan) return null;
+    if (this.transferPlan.mode === 'lambert') {
+      return this.transferPlan.launchJd + this.transferProgress * this.transferPlan.tofDays;
     }
-    return this.transferPlan.launchJd + this.transferProgress * this.transferPlan.tofDays;
+    if (this.transferPlan.mode === 'gravity-assist') {
+      return this.transferPlan.startJd + this.transferProgress * this.transferPlan.totalTofDays;
+    }
+    return null;
   }
 
   clearTransfer() {
@@ -307,6 +408,7 @@ export class MissionManager {
     this.transferLine.visible = false;
     this.transferMarkers.visible = false;
     this.transferProbe.visible = false;
+    this._clearSlingshotVisuals();
   }
 
   computeHeliocentricPositions(jd, scaleMode, solarSystem, dtSec) {
@@ -326,6 +428,22 @@ export class MissionManager {
       radius: issScale * 1.6,
       meshScale: issScale,
       orbitRadius: issOrbitR,
+      parentPos: earth
+    });
+
+    // 1b. Hubble Space Telescope: 95.4-min LEO (535 km · 28.47° inclination) around Earth
+    const hstPeriodDays = 95.4 / 1440;
+    const hstAngle = 1.95 + (days / hstPeriodDays) * Math.PI * 2;
+    const hstInc = 28.47 * DEG_TO_RAD;
+    const hstOrbitR = scaleMode === 'true' ? earth.radius + 535 / 10_000 : earth.radius * 1.34;
+    const hstScale = scaleMode === 'true' ? 0.008 : 0.088;
+    this.helioPositions.set('hubble', {
+      x: earth.x + Math.cos(hstAngle) * hstOrbitR,
+      y: earth.y + Math.sin(hstAngle) * Math.sin(hstInc) * hstOrbitR,
+      z: earth.z - Math.sin(hstAngle) * Math.cos(hstInc) * hstOrbitR,
+      radius: hstScale * 1.6,
+      meshScale: hstScale,
+      orbitRadius: hstOrbitR,
       parentPos: earth
     });
 
@@ -388,25 +506,33 @@ export class MissionManager {
       meshScale: vScale
     });
 
-    // 5. Active Interplanetary Transfer Probe animation (Lambert 3D intercept or Hohmann)
+    // 5. Active Interplanetary Transfer Probe animation (Gravity Assist, Lambert, or Hohmann)
     if (this.transferActive && this.transferPlan) {
       this.transferProgress = Math.min(1, this.transferProgress + dtSec * this.transferSpeed);
-      const isLambert = this.transferPlan.mode === 'lambert';
-      const pt = isLambert
-        ? sampleLambertPoint(this.transferPlan, this.transferProgress, scaleMode)
-        : sampleTransferPoint(this.transferPlan, this.transferProgress, scaleMode);
-      const ahead = isLambert
-        ? sampleLambertPoint(
-            this.transferPlan,
-            Math.min(1, this.transferProgress + 0.008),
-            scaleMode
-          )
-        : sampleTransferPoint(
-            this.transferPlan,
-            Math.min(1, this.transferProgress + 0.008),
-            scaleMode
-          );
-      const pScale = scaleMode === 'true' ? 0.08 : 0.34;
+      let pt, ahead;
+      if (this.transferPlan.mode === 'gravity-assist') {
+        pt = sampleGravityAssistPoint(this.transferPlan, this.transferProgress, scaleMode);
+        ahead = sampleGravityAssistPoint(
+          this.transferPlan,
+          Math.min(1, this.transferProgress + 0.004),
+          scaleMode
+        );
+      } else if (this.transferPlan.mode === 'lambert') {
+        pt = sampleLambertPoint(this.transferPlan, this.transferProgress, scaleMode);
+        ahead = sampleLambertPoint(
+          this.transferPlan,
+          Math.min(1, this.transferProgress + 0.008),
+          scaleMode
+        );
+      } else {
+        pt = sampleTransferPoint(this.transferPlan, this.transferProgress, scaleMode);
+        ahead = sampleTransferPoint(
+          this.transferPlan,
+          Math.min(1, this.transferProgress + 0.008),
+          scaleMode
+        );
+      }
+      const pScale = scaleMode === 'true' ? 0.08 : 0.42;
       this.transferTelemetry = {
         ...pt,
         progressPct: this.transferProgress * 100,
@@ -436,9 +562,9 @@ export class MissionManager {
 
     this.orbitGroup.position.set(-ox, -oy, -oz);
 
-    // Hide static mission trails in pure Cinema Mode (keep active Hohmann transfer ellipse visible)
+    // Hide static mission trails in pure Cinema Mode (keep active transfer/slingshot arcs visible)
     for (const sc of this.spacecraft.values()) {
-      if (sc.orbitLine && sc.id !== 'iss') {
+      if (sc.orbitLine && sc.id !== 'iss' && sc.id !== 'hubble') {
         sc.orbitLine.visible = !cinemaMode;
       }
     }
@@ -458,7 +584,27 @@ export class MissionManager {
       if (issSc.orbitLine) {
         issSc.orbitLine.position.set(issH.parentPos.x, issH.parentPos.y, issH.parentPos.z);
         issSc.orbitLine.scale.setScalar(issH.orbitRadius);
-        issSc.orbitLine.visible = !cinemaMode && (selectedId === 'earth' || selectedId === 'iss');
+        issSc.orbitLine.visible = !cinemaMode && (selectedId === 'earth' || selectedId === 'iss' || selectedId === 'hubble');
+      }
+    }
+
+    // Hubble Space Telescope
+    const hstH = this.helioPositions.get('hubble');
+    const hstSc = this.spacecraft.get('hubble');
+    if (hstH && hstSc) {
+      hstSc.group.position.set(hstH.x - ox, hstH.y - oy, hstH.z - oz);
+      hstSc.group.scale.setScalar(hstH.meshScale);
+      // Aperture aims outward into deep space away from Earth
+      const awayEarth = new THREE.Vector3(hstH.x - hstH.parentPos.x, hstH.y - hstH.parentPos.y, hstH.z - hstH.parentPos.z);
+      hstSc.group.lookAt(
+        hstSc.group.position.x + awayEarth.x,
+        hstSc.group.position.y + awayEarth.y,
+        hstSc.group.position.z + awayEarth.z
+      );
+      if (hstSc.orbitLine) {
+        hstSc.orbitLine.position.set(hstH.parentPos.x, hstH.parentPos.y, hstH.parentPos.z);
+        hstSc.orbitLine.scale.setScalar(hstH.orbitRadius);
+        hstSc.orbitLine.visible = !cinemaMode && (selectedId === 'earth' || selectedId === 'hubble');
       }
     }
 

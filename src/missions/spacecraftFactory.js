@@ -139,6 +139,59 @@ export function buildISSModel() {
 }
 
 /**
+ * Hubble Space Telescope (HST):
+ * Reflective silver aluminum optical tube, angled aperture door,
+ * aft equipment bay, and twin deep-blue photovoltaic solar wings.
+ */
+export function buildHubbleModel() {
+  const root = new THREE.Group();
+  root.name = 'Hubble_Model';
+
+  // Forward silver optical tube
+  const tube = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.24, 1.35, 20),
+    MAT.silverKapton
+  );
+  tube.rotation.x = Math.PI / 2;
+  tube.position.z = 0.25;
+  root.add(tube);
+
+  // Wider aft instrument shroud
+  const aft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.3, 0.65, 20),
+    MAT.titanium
+  );
+  aft.rotation.x = Math.PI / 2;
+  aft.position.z = -0.58;
+  root.add(aft);
+
+  // Open aperture door lid at +Z
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.42), MAT.silverKapton);
+  door.position.set(0, 0.24, 1.02);
+  door.rotation.x = -0.55;
+  root.add(door);
+
+  // Twin blue solar array wings along X
+  for (const sx of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.02, 0.34), MAT.solarBlue);
+    wing.position.set(sx * 0.86, 0, -0.15);
+    root.add(wing);
+  }
+
+  // Dual high-gain communications dishes
+  for (const sy of [-1, 1]) {
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.52, 8), MAT.titanium);
+    mast.position.set(0, sy * 0.48, -0.35);
+    root.add(mast);
+    const dish = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.06, 14, 1, true), MAT.whiteThermal);
+    dish.position.set(0, sy * 0.74, -0.35);
+    root.add(dish);
+  }
+
+  return root;
+}
+
+/**
  * James Webb Space Telescope (JWST):
  * 5-layer kite/diamond Kapton sunshield + 18-segment hexagonal gold primary mirror +
  * tripod secondary mirror boom. Local -Y faces the Sun (shield side).

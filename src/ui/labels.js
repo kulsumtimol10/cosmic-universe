@@ -100,8 +100,15 @@ export class LabelOverlay {
         }
       }
 
-      // Keep ISS & JWST labels scoped to Earth/Moon/Spacecraft views so Overview never overlaps Earth
-      if ((id === 'iss' || id === 'jwst') && focusId !== 'earth' && focusId !== 'iss' && focusId !== 'jwst' && focusId !== 'moon') {
+      // Keep ISS, Hubble & JWST labels scoped to Earth system views so Overview never overlaps Earth
+      if (
+        (id === 'iss' || id === 'hubble' || id === 'jwst') &&
+        focusId !== 'earth' &&
+        focusId !== 'iss' &&
+        focusId !== 'hubble' &&
+        focusId !== 'jwst' &&
+        focusId !== 'moon'
+      ) {
         item.el.style.display = 'none';
         continue;
       }
